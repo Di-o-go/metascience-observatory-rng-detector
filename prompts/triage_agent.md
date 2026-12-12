@@ -62,7 +62,20 @@ Paper folders:
    Check the axis labels and the caption before deciding; quote the caption or the sentence the
    decision rests on. Short series (under 20 points) and plots where both axes matched are
    flagged in the context: weigh them, but decide from the figure.
-5. Write `<folder>/rng_triage.md`:
+5. Pick the **artefact type** for a match that is not a problem (category A, or a screen artefact);
+   write `none` for B or C findings that are neither:
+   - `plot_jitter`: random spread of dots in a strip, box, swarm or bar-and-dot plot, or a jitter
+     column in source data.
+   - `graphic_element`: network layout positions, legends, colour bars, schematics, concept
+     diagrams, icons, violin-plot outlines, markers over photographs, demonstration figures.
+   - `loose_fit`: a chance match: a short series, a loose tolerance, near-constant values, a
+     mostly-zero count column, ID columns or small-integer columns.
+   - `disclosed_use`: category A where the paper states the values were simulated, synthetic or
+     randomly generated.
+   - `other_innocent`: anything innocent that fits none of the above.
+   Random imputation of missing values whose imputed cells are not marked in the table, with only a
+   general mention in the Methods, is not `disclosed_use`: give it category B and say so in the note.
+6. Write `<folder>/rng_triage.md`:
 
    ```
    # Triage: <paper title>
@@ -75,6 +88,7 @@ Paper folders:
    - **Disclosure:** "<exact quote of any statement that the values were simulated or random>" (<section>), or: none found in the Methods, captions, data availability or the sentences mentioning simulation or randomness.
    - **Reason:** <1–3 sentences>
    - **Screen artefact:** no, or yes (plot jitter | row numbers | IDs | ...): <why>
+   - **Artefact type:** <plot_jitter | graphic_element | loose_fit | other_innocent | disclosed_use | none>
    - Triaged by {AI_NAME} from triage_context.md<, plus the article XML if you opened it>.
    ```
 

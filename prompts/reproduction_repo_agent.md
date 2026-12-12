@@ -207,7 +207,17 @@ Confirm the Step 0 category with everything you now know.
 
 Category: <A, B or C>
 Decision: <repo, note only, or not reproducible>
+Artefact type: <plot_jitter | graphic_element | loose_fit | other_innocent | disclosed_use | none>
 ```
+
+`Artefact type` says what a match that is not a problem is: `plot_jitter` (random spread of dots
+in a strip, box, swarm or bar-and-dot plot, or a jitter column), `graphic_element` (layout
+positions, legends, colour bars, schematics, icons, violin outlines, markers over photographs,
+demonstration figures), `loose_fit` (a chance match: short series, loose tolerance, near-constant,
+mostly-zero, ID or small-integer columns; most "not reproducible" decisions), `disclosed_use`
+(category A where the paper states the values were simulated, synthetic or random),
+`other_innocent` (innocent, none of these), or `none` (a repo, or B or C still pending). Random
+imputation whose imputed cells the table does not mark is not `disclosed_use`: say so in the note.
 
 Then, briefly: which values match (and how many reproduce), the quoted evidence for the
 category with its section, and, for a repo, its path.

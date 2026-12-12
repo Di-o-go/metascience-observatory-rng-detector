@@ -58,6 +58,9 @@ if triage.exists():
     m = re.search(r"^\**Decision\**:?\**\s*(repo|note only|not reproducible|pending)", t, re.M | re.I)
     check(bool(m), "triage note states 'Decision: repo / note only / not reproducible / pending'")
     decision = m.group(1).lower() if m else None
+    m = re.search(r"^[-*\s]*\**Artefact type:?\**:?\s*`?(plot_jitter|graphic_element|loose_fit|other_innocent|disclosed_use|none)\b",
+                  t, re.M | re.I)
+    check(bool(m), "triage note states 'Artefact type: plot_jitter / graphic_element / loose_fit / other_innocent / disclosed_use / none'")
 
 repos = [g.parent for g in sorted(F.glob("*/.git"))]
 check(len(repos) <= 1, f"at most one repo ({len(repos)} found)")
