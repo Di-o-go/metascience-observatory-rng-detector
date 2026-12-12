@@ -11,9 +11,9 @@ around the family's frame. `score` runs the CURRENT rngdetect.sources.common on 
 rule change is measured in seconds, without parsing PDFs again.
 
 Labels (from the triage note, see prompts/triage_agent.md):
-  jitter    Screen artefact: yes (plot jitter)                   -> every matched sequence should be jitter
-  keep      Category B or C (the paper's top level)              -> no matched sequence may become jitter
-  other     Category A, or another artefact                      -> reported, not scored
+  jitter    Verdict: plot_jitter                                 -> every matched sequence should be jitter
+  keep      Verdict: finding or borderline (the top level)       -> no matched sequence may become jitter
+  other     any other verdict                                    -> reported, not scored
 A paper counts as caught when every sequence that carried a finding is now jitter (so its findings
 would drop to tier 3 and it would not be exported), and as lost when any is.
 """
@@ -30,6 +30,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
+from rngdetect.report import triage_note  # noqa: E402
 PROJECT = Path("/home/dan/Dropbox/AAA_METASCIENCE_OBSERVATORY/forensic_metascience_papers/rng_europepmc_screen_pdfs")
 CACHE = HERE / "runs" / "jitter_eval"
 
@@ -38,12 +39,10 @@ def label(folder: Path) -> str | None:
     t = folder / "rng_triage.md"
     if not t.exists():
         return None
-    text = t.read_text(errors="replace")
-    art = re.search(r"Screen artefact:\**\s*(.{0,80})", text)
-    if art and "plot jitter" in art.group(1).lower() and art.group(1).lower().lstrip(" *").startswith("yes"):
+    verdict = triage_note.parse(t.read_text(errors="replace"))[0]
+    if verdict == "plot_jitter":
         return "jitter"
-    cat = re.search(r"^Category:\s*([ABC])", text, re.M)
-    if cat and cat.group(1) in "BC" and folder.parent == PROJECT:
+    if triage_note.is_finding(verdict) and folder.parent == PROJECT:
         return "keep"
     return "other"
 

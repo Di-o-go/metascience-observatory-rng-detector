@@ -6,10 +6,10 @@ For every paper folder with reuse_evidence.json, writes <folder>/forensic_review
 and run_meta.json: one finding per earlier paper the numbers also appear in, producer `reuse_track`,
 anchored by page and box on this paper's PDF, with the shared values side by side and the agent's
 triage (reuse_triage.md) in the notes. Every row is quarantined (a new detector; a match is not a
-finding of misconduct). Provisional severity: C 3, B 2, A 1.
+finding of misconduct). Provisional severity: finding 3, borderline 2, innocent 1.
 
 Grouping (unless --no-group), as the RNG project: `Screen artefact: yes` -> screen_artefacts/,
-other A not worth reporting -> likely_innocent/; B, C and A worth reporting stay at the top level.
+other innocent cases not worth reporting -> likely_innocent/; borderline, finding and innocent-but-worth-reporting stay at the top level.
 --push sends the runs to the LOCAL findings database under corpus PROJECT's name (the webapp syncs from
 it); db_push refuses any non-local host.
 """
@@ -31,7 +31,7 @@ from run_reuse_agents import check_note  # noqa: E402
 
 PRODUCER = CHANNEL = "reuse_track"
 RUN_DIR = "forensic_review_reuse"
-SEVERITY = {"C": 3, "B": 2, "A": 1}
+SEVERITY = {"finding": 3, "borderline": 2, "innocent": 1}
 SAMPLE = 20
 QUARANTINE_REASON = ("rngdetect data-reuse scan: a new deterministic detector. A match shows that these "
                      "numbers also appear, up to scale and offset, in another paper with no shared author; "
@@ -90,7 +90,7 @@ def build_doc(d: Path) -> tuple[dict, dict]:
     ok, fields = check_note(d / "reuse_triage.md")
     note = (d / "reuse_triage.md").read_text() if (d / "reuse_triage.md").exists() else ""
     sec = triage_sections(note)
-    cat = fields.get("Category", "B")
+    cat = fields.get("Verdict", "borderline")
     pdf = f"{d.name}.pdf"
     rows = []
     for early, src in sorted(ev["sources"].items()):
@@ -112,7 +112,7 @@ def build_doc(d: Path) -> tuple[dict, dict]:
                  f"({early.split('.')[0]})")
         desc = (f"{len(shared)} sequences (longest {pair['max_n']} values) on {where} of this paper are identical, "
                 f"up to scale and offset, to values in an earlier paper with no author in common: "
-                f"{pair['title_earlier']} ({rec.get('citation', early)}). Triage: category {cat}, "
+                f"{pair['title_earlier']} ({rec.get('citation', early)}). Triage: {cat}, "
                 f"{fields.get('Explanation', 'untriaged')}. " + (sec.get("Reasoning", "")[:350]))
         seqs = [{"earlier_page": s["earlier"]["page"], "later_page": s["later"]["page"], "kind": s["later"]["kind"],
                  "axis": s["later"]["axis"], "n": s["later"]["n"],
@@ -138,7 +138,7 @@ def build_doc(d: Path) -> tuple[dict, dict]:
                        "paper_pmcid": (pair.get("later") or "").split(".")[0] or None,
                        "paper_authors": xml_authors(d / f"{d.name}.xml"), "source_citation": rec.get("citation", ""),
                        "n_shared": len(shared), "max_n": int(pair["max_n"]), "cites": pair["cites"] == "True",
-                       "triage_category": cat, "triage_explanation": fields.get("Explanation"),
+                       "triage_verdict": cat, "triage_explanation": fields.get("Explanation"),
                        "triage_direction": fields.get("Direction"), "triage_confidence": fields.get("Confidence"),
                        "worth_reporting": fields.get("Worth reporting")},
             "reported": {"later_first_values": seqs[0]["later_values"] if seqs else []},
@@ -201,7 +201,7 @@ def main():
         if not a.no_group:
             if f.get("Screen artefact") == "yes":
                 group = "screen_artefacts"
-            elif f.get("Category") == "A" and f.get("Worth reporting") != "yes":
+            elif f.get("Verdict") == "innocent" and f.get("Worth reporting") != "yes":
                 group = "likely_innocent"
         counts[group or "top"] = counts.get(group or "top", 0) + 1
         if a.dry_run:

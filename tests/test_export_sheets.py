@@ -110,7 +110,7 @@ def test_sheet_row_validates_and_anchors(tmp_path):
 def test_triage_note_only_on_table_rows():
     doc = {"findings": [{"inputs": {}, "computed": {"table_grid": {}}, "notes": "n1"},
                         {"inputs": {}, "computed": {}, "notes": "n2"}]}
-    workbench._add_triage_note(doc, {"category": "C. presented as measured data", "note": ""})
+    workbench._add_triage_note(doc, {"triage": "finding: presented as measured data", "note": ""})
     assert doc["findings"][0]["notes"].startswith("Preliminary triage by Claude")
     assert doc["findings"][1]["notes"] == "n2"
 

@@ -45,14 +45,14 @@ def test_build_places_every_hit_value(small_index_dir, tmp_path):
         log=lambda *a: None)
     tri = tmp_path / "triage.csv"
     with tri.open("w", newline="") as f:
-        w = csv.DictWriter(f, ["pmcid", "category", "note", "title"])
+        w = csv.DictWriter(f, ["pmcid", "triage", "note", "title"])
         w.writeheader()
-        w.writerow({"pmcid": "PMC1", "category": "C. measured", "note": "n1", "title": "T1"})
+        w.writerow({"pmcid": "PMC1", "triage": "finding: presented as measured data", "note": "n1", "title": "T1"})
     data = build(tmp_path / "out", tri, None, corpus, jobs=1)
     assert data["n_hits"] >= 1 and data["cells_total"] > 0
     assert data["cells_placed"] == data["cells_total"]
     a = next(a for a in data["articles"] if a["pmcid"] == "PMC1")
-    assert a["category"] == "C" and a["auto_note"] == "n1" and a["tables"][0]["cells"]
+    assert a["triage"] == "finding" and a["auto_note"] == "n1" and a["tables"][0]["cells"]
     out = tmp_path / "r.html"
     write_html(data, out)
     s = out.read_text()

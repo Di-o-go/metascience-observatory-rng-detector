@@ -23,13 +23,14 @@ from the Gemini pilot. That leaves **182** to go:
 
 | source | triage so far | folders without a repo |
 |---|---|---|
-| table screen (Europe PMC) | A: disclosed or evident simulation | 27 |
-| table screen | B: ambiguous (random algorithm inputs, not clearly disclosed) | 13 |
-| table screen | C: presented as measured data or results | 57 |
+| table screen (Europe PMC) | disclosed_use: disclosed or evident simulation | 27 |
+| table screen | borderline: ambiguous (random algorithm inputs, not clearly disclosed) | 13 |
+| table screen | finding: presented as measured data or results | 57 |
 | spreadsheet screens (PMC supplementary, VBA) | **not triaged** | 85 |
 
-A repo is worth making only where generated values are presented as data or results (C, and B
-when the agent cannot rule it out). Category A papers get a short triage note instead. So the
+A repo is worth making only where generated values are presented as data or results (verdict
+`finding`, and `borderline` when the agent cannot rule it out). Papers with an innocent verdict
+get a short triage note instead. So the
 first job is a triage decision for every folder; the expected number of repos is roughly
 **100–130**, not 182.
 
@@ -58,7 +59,8 @@ first job is a triage decision for every folder; the expected number of repos is
      (no reproduction repo yet)" in the README; Stage 5 turns them into links.
 2. **`scripts/check_repo.py PAPER_FOLDER [--no-run]`**, the QA gate, promoted from the pilot's
    `review_repo.py`. It prints `RESULT: PASS` and exits 0 only when all of these hold:
-   - **Triage note:** `rng_triage.md` exists and states `Category: A/B/C` and `Decision: repo /
+   - **Triage note:** `rng_triage.md` exists and states `Verdict: finding / borderline / disclosed_use / other_innocent /
+     plot_jitter / graphic_element / loose_fit` and `Decision: repo /
      note only / not reproducible / pending`; at most one repo, and one exists exactly when the
      decision is `repo` (`pending` allows either).
    - **Repo name:** `<Journal>-<year>-PMC<id>-<paper folder>-<up to 5 words>`, at most 100
@@ -110,21 +112,21 @@ first job is a triage decision for every folder; the expected number of repos is
   - the Methods;
   - the data availability statement;
   - every sentence mentioning simulated, random, synthetic or illustrative values.
-- It writes `rng_triage.md`: category A/B/C, the quoted evidence with its section, and a
+- It writes `rng_triage.md`: the verdict, the quoted evidence with its section, and a
   decision (repo or note only).
 - About 2–5 minutes per paper on a cheaper model, so about 3–4 hours of wall clock at 4 in
   parallel.
 - **Output:** `runs/repo_queue.csv`.
-- **Your step (about 15 minutes):** skim the A list, and any table paper whose category changed
+- **Your step (about 15 minutes):** skim the innocent list, and any table paper whose verdict changed
   from the earlier review, before Stage 3.
 
 ## Stage 2: second pilot, 10 papers
 
 Pick papers that test what the first pilot didn't:
-- 3 category C tables;
+- 3 `finding` tables;
 - 3 spreadsheet papers;
-- 2 category B;
-- 1 category A, to exercise the triage gate;
+- 2 `borderline`;
+- 1 innocent paper, to exercise the triage gate;
 - 1 paper whose kit does not fully reproduce (for example `j.cirep.2025.200257`), to see how
   agents handle near-misses.
 
@@ -189,7 +191,7 @@ It recomputes the claim itself, without reading the repo's code, as the pilot's
    - or Gemini as builder, as in the pilot (it worked, but wrote long READMEs).
    - `scripts/run_repo_agents.py --backend agy` runs either stage on Antigravity (default model
      `gemini-3.8-flash-high`; `agy models` lists what this account has — no "Argon" today).
-2. **Category A papers:** triage note only (recommended), or repos for those too.
+2. **Innocent-verdict papers:** triage note only (recommended), or repos for those too.
 3. **The 5 Gemini pilot repos:** trim them to the length rules in Stage 5 (recommended), or
    rebuild them with the new prompt.
 4. **Pushing:** after your review of each batch (recommended), or all at the end.

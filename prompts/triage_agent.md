@@ -8,7 +8,7 @@ path per line, and `{AI_NAME}` with the model that runs it.
 An automated screen (`rngdetect`) found that some values a paper publishes, in its tables,
 supplementary data files or plotted figures, equal the output of a seeded random-number generator. The match is
 usually exact and is checked by a replay kit, so it is almost never a coincidence. Your job is
-to decide, from the paper's own words, **what those values are presented as**. You are not
+to decide, from the paper's own words, **what those values are** and give one verdict. You are not
 building anything and not judging anyone.
 
 Paper folders:
@@ -26,72 +26,75 @@ Paper folders:
    Open the article XML (`<folder>/*.xml`) only if the extract doesn't settle it. Search it with
    grep for the table or sheet name, or for `simulat`, `random`, `synthetic`, `example`. Don't
    read whole papers.
-2. Assign a category:
-   - **A**: generated values that the paper discloses, or that are evident from it. Examples:
+2. Decide the **verdict**: one word that says what the matched values are. Work through steps 3
+   and 4 first, then pick exactly one:
+
+   Not a problem, because the matched values are not data (a screen artefact):
+   - `plot_jitter`: random spread of dots in a strip, box, swarm or bar-and-dot plot, or a jitter
+     column in source data.
+   - `graphic_element`: network layout positions, legends, colour bars, schematics, concept
+     diagrams, icons, violin-plot outlines, markers over photographs, demonstration figures.
+   - `loose_fit`: a chance match: a short series, a loose tolerance, near-constant values, a
+     mostly-zero count column, row numbers, ID columns or small-integer columns.
+
+   Not a problem, because generating the values was legitimate:
+   - `disclosed_use`: generated values that the paper discloses, or that are evident from it.
+     Examples:
      - simulation inputs or outputs;
      - random parameters or initial weights;
      - a worked or illustrative example;
      - randomised designs, such as random layer thicknesses or randomized metamaterials;
      - anonymised or randomised IDs;
      - a demonstration dataset.
-   - **B**: random inputs or parameters of an algorithm whose nature the paper doesn't make
-     clear, or a case you genuinely can't call either way.
-   - **C**: presented as measured data or reported results (patients, samples, experiments,
+   - `other_innocent`: innocent for a reason that fits none of the above. Say what it is.
+
+   For a person to look at:
+   - `borderline`: random inputs or parameters of an algorithm whose nature the paper doesn't
+     make clear, or a case you genuinely can't call either way. Random imputation of missing
+     values whose imputed cells are not marked in the table, with only a general mention in the
+     Methods, is `borderline`, not `disclosed_use`: say so in the note.
+   - `finding`: presented as measured data or reported results (patients, samples, experiments,
      survey answers, measurements, model outputs reported as findings), with no disclosure that
      they were generated.
-3. Also ask whether this is a **screen artefact**, meaning the matched values are not really
-   data at all: row numbers, IDs, a constant or sorted column, or a tiny integer column. If so,
-   say so in the note.
+3. Ask whether the matched values are really data at all. Row numbers, IDs, a constant or sorted
+   column, or a tiny integer column are `loose_fit`, whatever the column is presented as.
 4. **Figure findings** (the context has a "Figure findings" section). Open both pictures it names
    with the Read tool: `triage_fig_<n>.png` (the matched region boxed in red) and
    `triage_page_<n>.png`. Then decide which of these it is:
-   - **Plot jitter (screen artefact).** The matched axis is the small random sideways spread that
+   - **Plot jitter** (`plot_jitter`). The matched axis is the small random sideways spread that
      plotting software adds so points do not overlap: dots in a strip, dot, violin, box or bar
      plot, scattered left-right around each category position (ggplot2 `geom_jitter`, seaborn
      `stripplot`, `x + runif(...)`). The category axis has text labels or a few group positions,
-     and the matched axis is that one. Uniform generators are typical. Then write
-     `Screen artefact: yes (plot jitter)`. Jitter on one axis says nothing about the values on the
-     other axis.
-   - **Generated figure the paper discloses** (category A): a simulation, a synthetic or phantom
-     dataset, a method demonstration, a toy example, a sampled reference or null distribution,
-     random initialisation, Monte Carlo draws, a schematic.
-   - **Plotted values presented as measured or as results** (category C): the matched axis
+     and the matched axis is that one. Uniform generators are typical. Jitter on one axis says
+     nothing about the values on the other axis.
+   - **A drawing, not data** (`graphic_element`): layout positions, a legend, a schematic, a
+     demonstration figure.
+   - **Generated figure the paper discloses** (`disclosed_use`): a simulation, a synthetic or
+     phantom dataset, a toy example, a sampled reference or null distribution, random
+     initialisation, Monte Carlo draws.
+   - **Plotted values presented as measured or as results** (`finding`): the matched axis
      carries the data (measurements, predictions, observed or "true" values), and the paper
      presents them as real, with no disclosure.
-   - Category B when the picture and the text leave it open.
+   - `borderline` when the picture and the text leave it open.
    Check the axis labels and the caption before deciding; quote the caption or the sentence the
    decision rests on. Short series (under 20 points) and plots where both axes matched are
    flagged in the context: weigh them, but decide from the figure.
-5. Pick the **artefact type** for a match that is not a problem (category A, or a screen artefact);
-   write `none` for B or C findings that are neither:
-   - `plot_jitter`: random spread of dots in a strip, box, swarm or bar-and-dot plot, or a jitter
-     column in source data.
-   - `graphic_element`: network layout positions, legends, colour bars, schematics, concept
-     diagrams, icons, violin-plot outlines, markers over photographs, demonstration figures.
-   - `loose_fit`: a chance match: a short series, a loose tolerance, near-constant values, a
-     mostly-zero count column, ID columns or small-integer columns.
-   - `disclosed_use`: category A where the paper states the values were simulated, synthetic or
-     randomly generated.
-   - `other_innocent`: anything innocent that fits none of the above.
-   Random imputation of missing values whose imputed cells are not marked in the table, with only a
-   general mention in the Methods, is not `disclosed_use`: give it category B and say so in the note.
-6. Write `<folder>/rng_triage.md`:
+5. Write `<folder>/rng_triage.md`:
 
    ```
    # Triage: <paper title>
 
-   Category: <A, B or C>
-   Decision: <note only (for A) or pending (for B and C)>
+   Verdict: <finding | borderline | disclosed_use | other_innocent | plot_jitter | graphic_element | loose_fit>
+   Decision: <pending (for finding and borderline) or note only (for every other verdict)>
 
    - **What matched:** <one or two lines: which table or sheet and columns, how many values, generator and seed>
    - **What the paper says they are:** "<exact quote>" (<section>)
    - **Disclosure:** "<exact quote of any statement that the values were simulated or random>" (<section>), or: none found in the Methods, captions, data availability or the sentences mentioning simulation or randomness.
-   - **Reason:** <1–3 sentences>
-   - **Screen artefact:** no, or yes (plot jitter | row numbers | IDs | ...): <why>
-   - **Artefact type:** <plot_jitter | graphic_element | loose_fit | other_innocent | disclosed_use | none>
+   - **Reason:** <1–3 sentences on why this verdict>
    - Triaged by {AI_NAME} from triage_context.md<, plus the article XML if you opened it>.
    ```
 
+   Write the verdict as one of the seven words exactly, on its own line, with nothing else on the line.
    Quotes must be copied exactly from the extract or the XML. Leave out any quote you can't find.
 
 ## Rules

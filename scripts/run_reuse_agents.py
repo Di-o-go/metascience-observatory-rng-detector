@@ -29,7 +29,7 @@ HERE = Path(__file__).resolve().parents[1]
 OUT = HERE / "runs" / "reuse_agents"
 TOOLS = ["Read", "Write", "Glob", "Grep", "Bash"]
 BLOCKED = rra.BLOCKED + ["WebFetch", "Bash(curl:*)", "Bash(wget:*)"]
-FIELDS = {"Category": r"[ABC]", "Screen artefact": r"yes|no",
+FIELDS = {"Verdict": r"innocent|borderline|finding", "Screen artefact": r"yes|no",
           "Explanation": r"quoted|public_dataset|shared_study|publisher_error|not_data|undisclosed_reuse|"
                          r"conflicting_claims|unclear",
           "Direction": r"later copied earlier|earlier copied later|common source|unclear",
@@ -85,7 +85,7 @@ def run_one(d: Path, model: str, ai_name: str, timeout: int) -> dict:
     row.update({k.lower().replace(" ", "_"): v for k, v in got.items()})
     new = not (OUT / "runs.csv").exists()
     with open(OUT / "runs.csv", "a", newline="") as fh:
-        cols = ["time", "folder", "model", "minutes", "rc", "cost_usd", "turns", "note_ok", "category",
+        cols = ["time", "folder", "model", "minutes", "rc", "cost_usd", "turns", "note_ok", "verdict",
                 "screen_artefact", "explanation", "direction", "confidence", "worth_reporting"]
         w = csv.DictWriter(fh, fieldnames=cols, extrasaction="ignore")
         if new:

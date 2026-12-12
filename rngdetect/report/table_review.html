@@ -46,8 +46,8 @@ button.on { background: var(--accent); color: #fff; border-color: var(--accent);
 .item.cur { background: var(--sel); }
 .item .t { font-size: 12.5px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .item .m { font-size: 11.5px; color: var(--muted); }
-.cat { font-weight: 700; font-size: 12px; width: 20px; height: 20px; border-radius: 4px; display: inline-grid; place-items: center; border: 1.5px solid currentColor; }
-.cat.C { color: var(--catC); } .cat.B { color: var(--catB); } .cat.A { color: var(--catA); }
+.cat { font-weight: 700; font-size: 11px; padding: 1px 5px; border-radius: 4px; display: inline-grid; place-items: center; border: 1.5px solid currentColor; color: var(--catA); white-space: nowrap; }
+.cat.finding { color: var(--catC); } .cat.borderline { color: var(--catB); }
 .badge { font-size: 11px; padding: 1px 6px; border-radius: 10px; border: 1px solid var(--line); white-space: nowrap; color: var(--muted); }
 .badge.done { color: var(--ok); border-color: var(--ok); }
 .side footer { padding: 10px 12px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -106,7 +106,7 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; }
       <div class="progress" id="prog"></div>
       <div class="bar"><div id="progbar" style="width:0"></div></div>
       <div class="filters">
-        <select id="fcat"><option value="">all categories</option><option>C</option><option>B</option><option>A</option></select>
+        <select id="fcat"><option value="">all verdicts</option><option>finding</option><option>borderline</option><option>disclosed_use</option><option>other_innocent</option><option>plot_jitter</option><option>graphic_element</option><option>loose_fit</option></select>
         <select id="fstat"><option value="">all</option><option value="todo">unreviewed</option><option value="done">reviewed</option></select>
         <input id="fq" placeholder="search pmcid, title, seed">
       </div>
@@ -150,7 +150,7 @@ const fmt = (x, d = 4) => (x === null || x === undefined) ? "" : (Math.abs(x) >=
 function filtered() {
   const c = document.getElementById("fcat").value, st = document.getElementById("fstat").value;
   const q = document.getElementById("fq").value.trim().toLowerCase();
-  return arts.filter(a => (!c || a.category === c)
+  return arts.filter(a => (!c || a.triage === c)
     && (!st || (st === "done") === !!(reviews[a.pmcid] && reviews[a.pmcid].verdict))
     && (!q || (a.pmcid + " " + a.title + " " + a.journal + " " + a.seeds.join(" ")).toLowerCase().includes(q)));
 }
@@ -159,7 +159,7 @@ function renderList() {
   const list = document.getElementById("list");
   list.innerHTML = filtered().map(a => {
     const r = reviews[a.pmcid];
-    const cat = (r && r.category) || a.category;
+    const cat = (r && r.triage) || a.triage;
     const b = r && r.verdict ? `<span class="badge done">${esc(VLABEL[r.verdict] ? r.verdict.replace("_", " ") : r.verdict)}</span>` : `<span class="badge">todo</span>`;
     return `<div class="item${a.pmcid === cur ? " cur" : ""}" data-p="${a.pmcid}"><span class="cat ${cat}">${cat}</span>
       <div><div class="t">${esc(a.title || a.pmcid)}</div><div class="m">${a.pmcid} · ${esc(a.year)} · ${a.n_hits} cols · ${a.total_bits} bits</div></div>${b}</div>`;
@@ -219,16 +219,16 @@ function renderMain() {
       ${renderTable(t, a)}<div class="hits">${t.hits.map((hi, j) => renderHit(a.hits[hi], hi, j)).join("")}</div></section>`).join("");
   main.innerHTML = `
     <div class="head"><h2>${esc(a.title || a.pmcid)}</h2>
-      <div class="meta"><span class="cat ${a.category}">${a.category}</span><span>${esc(a.journal)}</span><span>${esc(a.year)}</span>
+      <div class="meta"><span class="cat ${a.triage}">${a.triage}</span><span>${esc(a.journal)}</span><span>${esc(a.year)}</span>
         <a href="https://europepmc.org/article/PMC/${a.pmcid}" target="_blank" rel="noopener">${a.pmcid} on Europe PMC</a>
         <a href="https://europepmc.org/articles/${a.pmcid}/pdf/render" target="_blank" rel="noopener">PDF</a>
         <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/${a.pmcid}/" target="_blank" rel="noopener">PMC</a>
         <span>${a.n_hits} columns · ${a.total_bits} bits · ${esc(a.seeds.join(", "))}</span></div>
-      <div class="note"><b>Automated triage:</b> ${esc(a.category_label || "none")}${a.auto_note ? " — " + esc(a.auto_note) : ""}</div></div>
+      <div class="note"><b>Automated triage:</b> ${esc(a.triage_label || "none")}${a.auto_note ? " — " + esc(a.auto_note) : ""}</div></div>
     <div class="review">
       <div class="verdicts">${VERDICTS.map(([k, l], i) => `<button data-v="${k}" class="${r.verdict === k ? "on" : ""}"><kbd>${i + 1}</kbd>${l}</button>`).join("")}</div>
-      <div class="row2"><select id="rcat" title="category after review">
-          <option value="">category: keep ${a.category}</option>${["C", "B", "A"].map(c => `<option value="${c}"${r.category === c ? " selected" : ""}>category ${c}</option>`).join("")}</select>
+      <div class="row2"><select id="rcat" title="triage verdict after review">
+          <option value="">triage: keep ${a.triage}</option>${["finding", "borderline", "disclosed_use", "other_innocent", "plot_jitter", "graphic_element", "loose_fit"].map(c => `<option value="${c}"${r.triage === c ? " selected" : ""}>${c}</option>`).join("")}</select>
         <textarea id="rnote" placeholder="note (what you checked, why)">${esc(r.note || "")}</textarea>
         <button id="next" title="next unreviewed (n)">Next unreviewed →</button></div>
     </div>
@@ -250,13 +250,13 @@ function nextTodo() {
   if (n) select(n.pmcid);
 }
 
-const CSV_COLS = ["pmcid", "verdict", "category", "auto_category", "note", "reviewer", "time", "title"];
+const CSV_COLS = ["pmcid", "verdict", "triage", "auto_triage", "note", "reviewer", "time", "title"];
 function csvCell(v) { v = String(v ?? ""); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 function exportCsv() {
   const lines = [CSV_COLS.join(",")];
   for (const a of arts) {
     const r = reviews[a.pmcid]; if (!r) continue;
-    lines.push([a.pmcid, r.verdict, r.category || a.category, a.category, r.note, r.reviewer, r.time, a.title].map(csvCell).join(","));
+    lines.push([a.pmcid, r.verdict, r.triage || a.triage, a.triage, r.note, r.reviewer, r.time, a.title].map(csvCell).join(","));
   }
   const blob = new Blob([lines.join("\n") + "\n"], {type: "text/csv"});
   const u = URL.createObjectURL(blob); const l = document.createElement("a");
@@ -281,8 +281,8 @@ function importCsv(text) {
   let n = 0;
   for (const r of rows) {
     const p = r[ix("pmcid")]; if (!byId[p]) continue;
-    const cat = r[ix("category")]; const auto = byId[p].category;
-    reviews[p] = {verdict: r[ix("verdict")] || undefined, category: cat && cat !== auto ? cat : "", note: r[ix("note")] || "",
+    const cat = r[ix("triage")]; const auto = byId[p].triage;
+    reviews[p] = {verdict: r[ix("verdict")] || undefined, triage: cat && cat !== auto ? cat : "", note: r[ix("note")] || "",
                   reviewer: r[ix("reviewer")] || "", time: r[ix("time")] || ""};
     n++;
   }
@@ -309,7 +309,7 @@ document.getElementById("main").addEventListener("click", e => {
   if (h) { const k = +h.dataset.h; focusHit = focusHit === k ? null : k; const y = document.getElementById("main").scrollTop; renderMain(); document.getElementById("main").scrollTop = y; }
 });
 document.getElementById("main").addEventListener("change", e => {
-  if (e.target.id === "rcat") setReview({category: e.target.value});
+  if (e.target.id === "rcat") setReview({triage: e.target.value});
   if (e.target.id === "rnote") setReview({note: e.target.value});
 });
 document.addEventListener("keydown", e => {

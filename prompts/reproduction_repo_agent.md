@@ -158,15 +158,17 @@ The findings and the kit are leads, not results. They can be incomplete:
 Before any deeper work, read the caption, the table's footnotes, the Methods, the data
 availability statement and every sentence that mentions simulated, random, synthetic,
 illustrative or example values (search the XML for `simulat`, `random`, `synthetic`, `seed`,
-`hypothetical`, `illustrat`, `example`). Assign a category:
+`hypothetical`, `illustrat`, `example`). Decide a first **verdict**, one of:
 
-- **A**: simulated or random inputs, disclosed or evident (a simulation study's parameters, a
-  random initialisation, a worked example, randomised IDs).
-- **B**: random algorithm inputs or parameters whose nature the paper does not make clear.
-- **C**: presented as measured data or reported results, with no disclosure found.
+- Not a problem: `disclosed_use` (simulated or random inputs, disclosed or evident: a simulation
+  study's parameters, a random initialisation, a worked example, randomised IDs),
+  `other_innocent`, or a screen artefact: `plot_jitter`, `graphic_element` (a drawing, not data),
+  `loose_fit` (a chance fit).
+- `borderline`: random algorithm inputs or parameters whose nature the paper does not make clear.
+- `finding`: presented as measured data or reported results, with no disclosure found.
 
-If it is clearly **A**, write `rng_triage.md` (format in Step 2) and stop. Otherwise continue;
-you will confirm the category in Step 2.
+If it is clearly not a problem, write `rng_triage.md` (format in Step 2) and stop. Otherwise
+continue; you will confirm the verdict in Step 2.
 
 ## Step 1: verify and extend the findings
 
@@ -198,29 +200,35 @@ you will confirm the category in Step 2.
 
 ## Step 2: decide
 
-Confirm the Step 0 category with everything you now know.
+Confirm the Step 0 verdict with everything you now know. An earlier triage is a lead: if you now
+conclude something else, the verdict and the decision state the new conclusion.
 
 **Always** write `{PAPER_FOLDER}/rng_triage.md`, whatever the decision. Its first lines are:
 
 ```
 # Triage: <paper title>
 
-Category: <A, B or C>
+Verdict: <finding | borderline | disclosed_use | other_innocent | plot_jitter | graphic_element | loose_fit>
 Decision: <repo, note only, or not reproducible>
-Artefact type: <plot_jitter | graphic_element | loose_fit | other_innocent | disclosed_use | none>
 ```
 
-`Artefact type` says what a match that is not a problem is: `plot_jitter` (random spread of dots
-in a strip, box, swarm or bar-and-dot plot, or a jitter column), `graphic_element` (layout
-positions, legends, colour bars, schematics, icons, violin outlines, markers over photographs,
-demonstration figures), `loose_fit` (a chance match: short series, loose tolerance, near-constant,
-mostly-zero, ID or small-integer columns; most "not reproducible" decisions), `disclosed_use`
-(category A where the paper states the values were simulated, synthetic or random),
-`other_innocent` (innocent, none of these), or `none` (a repo, or B or C still pending). Random
-imputation whose imputed cells the table does not mark is not `disclosed_use`: say so in the note.
+The verdict is one of those seven words exactly, alone on its line. It is the paper's whole
+classification, and the folder is sorted by it:
+- `finding`: presented as measured data or reported results, no disclosure. `borderline`:
+  unclear, or weakly disclosed. Random imputation whose imputed cells the table does not mark is
+  `borderline`, not `disclosed_use`; say so in the note. Only these two go with `Decision: repo`.
+- `disclosed_use`: the paper states, or makes evident, that the values were simulated, synthetic
+  or random. `other_innocent`: innocent for another reason.
+- `plot_jitter`: random spread of dots in a strip, box, swarm or bar-and-dot plot, or a jitter
+  column. `graphic_element`: layout positions, legends, colour bars, schematics, icons, violin
+  outlines, markers over photographs, demonstration figures. `loose_fit`: a chance match (short
+  series, loose tolerance, near-constant, mostly-zero, ID or small-integer columns); most "not
+  reproducible" decisions.
+- A "not reproducible" decision you cannot explain as a chance fit keeps `finding` or
+  `borderline`, for a person to look at.
 
 Then, briefly: which values match (and how many reproduce), the quoted evidence for the
-category with its section, and, for a repo, its path.
+verdict with its section, and, for a repo, its path.
 
 - **Disclosed or legitimate generator use.** The values are disclosed simulation inputs or
   outputs, random parameters of an algorithm, anonymised IDs, or a demonstration. Do **not**
@@ -475,7 +483,7 @@ the link back.
 ## Final message
 
 Report back in under 200 words:
-- the category and the decision: repo, note only, or not reproducible;
+- the verdict and the decision: repo, note only, or not reproducible;
 - the QA gate's RESULT line;
 - the repo path and GitHub URL;
 - the number of cells reproduced, per finding;

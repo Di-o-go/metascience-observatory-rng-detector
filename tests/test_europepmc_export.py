@@ -100,15 +100,15 @@ def epmc(tmp_path_factory, small_index_dir):
     assert tot["articles"] == 3 and tot["errors"] == 0
     verdicts = base / "verdicts.csv"
     with verdicts.open("w", newline="") as f:
-        w = csv.DictWriter(f, ["pmcid", "verdict", "category", "auto_category", "note", "reviewer", "time", "title"])
+        w = csv.DictWriter(f, ["pmcid", "verdict", "triage", "auto_triage", "note", "reviewer", "time", "title"])
         w.writeheader()
-        w.writerow({"pmcid": "PMC1", "verdict": "real_data", "category": "C. measured", "auto_category": "B",
+        w.writerow({"pmcid": "PMC1", "verdict": "real_data", "triage": "finding", "auto_triage": "borderline",
                     "note": "looks measured", "reviewer": "dan", "time": "2026-11-09T10:00:00.000Z", "title": "T"})
-        w.writerow({"pmcid": "PMC2", "verdict": "disclosed_sim", "category": "A", "auto_category": "A",
+        w.writerow({"pmcid": "PMC2", "verdict": "disclosed_sim", "triage": "disclosed_use", "auto_triage": "disclosed_use",
                     "note": "", "reviewer": "dan", "time": "2026-11-09T10:01:00.000Z", "title": "T2"})
-        w.writerow({"pmcid": "PMC7", "verdict": "unsure", "category": "", "auto_category": "",
+        w.writerow({"pmcid": "PMC7", "verdict": "unsure", "triage": "", "auto_triage": "",
                     "note": "", "reviewer": "dan", "time": "", "title": ""})
-        w.writerow({"pmcid": "PMC1", "verdict": "", "category": "", "auto_category": "",
+        w.writerow({"pmcid": "PMC1", "verdict": "", "triage": "", "auto_triage": "",
                     "note": "", "reviewer": "", "time": "", "title": ""})
     project = base / "project"
     report = workbench.export_europepmc(out, project, verdicts=verdicts, corpus=corpus, jobs=1,
@@ -234,14 +234,14 @@ def test_verdicts_become_run_scoped_reviews(epmc):
     v = epmc["report"]["verdicts"]
     assert v["n_rows"] == 4 and v["n_papers_applied"] == 2 and v["n_findings_decided"] == 4
     assert v["unmatched_pmcids"] == ["PMC7"] and v["unknown_verdicts"] == []
-    for slug, decision, cat in ((DOI_SLUG, "true_issue", "C. measured"), ("pmc2", "disclosed_simulation", "A")):
+    for slug, decision, cat in ((DOI_SLUG, "true_issue", "finding"), ("pmc2", "disclosed_simulation", "disclosed_use")):
         assert decision in RNG_DECISIONS
         rev = load_review(epmc["project"] / slug)
         bucket = rev["runs"][workbench.RUN_DIR_NAME]["issues"]
         doc = _doc(epmc["project"], slug)
         assert set(bucket) == {f["finding_id"] for f in doc["findings"]} | {"__paper__"}
         for key, e in bucket.items():
-            assert e["decision"] == decision and e["verdict_scope"] == "paper" and e["rng_category"] == cat
+            assert e["decision"] == decision and e["verdict_scope"] == "paper" and e["rng_triage"] == cat
             assert e["reviewer"] == "dan" and e["at"].startswith("2026-11-09")
         assert rev["paper"]["status"] == "complete" and rev["paper"]["reviewed_by"] == "dan"
         assert rev["runs"][workbench.RUN_DIR_NAME]["status"] == "complete"

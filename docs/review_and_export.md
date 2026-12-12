@@ -115,7 +115,7 @@ folder (article XML, `metadata.json`, provenance) from the corpus shards and wri
   screened PDF in the paper folder and findings anchored by page and box. `--no-table-hits`
   leaves the table run's own hits out (a project of PDF findings only).
 - `--verdicts CSV` imports the HTML reviewer's verdicts as run-scoped reviews; `--triage CSV` adds
-  each paper's category to its rows' notes; `--corpus` and `--jobs` set the shard folder and the
+  each paper's triage verdict to its rows' notes; `--corpus` and `--jobs` set the shard folder and the
   number of shard readers.
 - A paper that was moved into a group folder of the project (`likely_innocent/<slug>`) is updated
   where it is, and is still pushed under the project's name.

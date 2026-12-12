@@ -203,15 +203,15 @@ def build(run_dir: Path, triage_csv: Path | None, context_json: Path | None, cor
             "title": fix_text(c.get("title") or tri.get("title", "")),
             "journal": fix_text(c.get("journal") or tri.get("journal", "")),
             "year": c.get("year") or tri.get("year", ""),
-            "category": (tri.get("category") or "?")[:1], "category_label": tri.get("category", ""),
+            "triage": (tri.get("triage") or "untriaged").split(":")[0].strip(), "triage_label": tri.get("triage", ""),
             "auto_note": tri.get("note", ""),
             "total_bits": round(sum(h["excess_bits"] for h in hs)), "n_hits": len(hs), "seeds": seeds,
             "table_refs": [fix_text(s) for s in c.get("table_refs", [])],
             "keyword_sentences": [fix_text(s) for s in c.get("keyword_sentences", [])],
             "tables": tlist, "hits": hviews,
         })
-    order = {"C": 0, "B": 1, "A": 2}
-    articles.sort(key=lambda a: (order.get(a["category"], 3), -a["total_bits"]))
+    order = {"finding": 0, "borderline": 1}                 # then the innocent verdicts, then untriaged
+    articles.sort(key=lambda a: (order.get(a["triage"], 3 if a["triage"] == "untriaged" else 2), -a["total_bits"]))
     return {"run": str(run_dir), "n_hits": len(hits), "n_articles": len(articles),
             "cells_total": total, "cells_placed": placed, "articles": articles}
 

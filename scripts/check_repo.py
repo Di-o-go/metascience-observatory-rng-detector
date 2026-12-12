@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from rngdetect.report import recipe_check  # noqa: E402
+from rngdetect.report import recipe_check, triage_note  # noqa: E402
 from rngdetect.report.important import has_important, without_important  # noqa: E402
 from rngdetect.sources.jats_tables import fix_text  # noqa: E402
 
@@ -53,21 +53,23 @@ check(triage.exists(), "rng_triage.md exists")
 decision = None
 if triage.exists():
     t = triage.read_text()
-    m = re.search(r"^\**Category\**:?\**\s*([ABC])\b", t, re.M | re.I)
-    check(bool(m), "triage note states 'Category: A/B/C'")
-    m = re.search(r"^\**Decision\**:?\**\s*(repo|note only|not reproducible|pending)", t, re.M | re.I)
-    check(bool(m), "triage note states 'Decision: repo / note only / not reproducible / pending'")
-    decision = m.group(1).lower() if m else None
-    m = re.search(r"^[-*\s]*\**Artefact type:?\**:?\s*`?(plot_jitter|graphic_element|loose_fit|other_innocent|disclosed_use|none)\b",
-                  t, re.M | re.I)
-    check(bool(m), "triage note states 'Artefact type: plot_jitter / graphic_element / loose_fit / other_innocent / disclosed_use / none'")
+    verdict, decision = triage_note.parse(t)
+    check(verdict is not None, "triage note states 'Verdict: " + " / ".join(triage_note.VERDICTS) + "'")
+    check(decision is not None, "triage note states 'Decision: repo / note only / not reproducible / pending'")
+    check(not re.search(r"^[-*\s]*\**(Category|Artefact type)\**:", t, re.M | re.I),
+          "no 'Category:' or 'Artefact type:' line (the Verdict line replaced them)")
+    if verdict and decision == "repo":
+        check(triage_note.is_finding(verdict), "decision 'repo' goes with verdict finding or borderline")
 
 repos = [g.parent for g in sorted(F.glob("*/.git"))]
 check(len(repos) <= 1, f"at most one repo ({len(repos)} found)")
 if decision == "repo":
     check(len(repos) == 1, "decision is 'repo' and a repo exists")
 elif decision and decision != "pending" and repos:
-    check(False, f"decision is '{decision}' but a repo exists")
+    # a re-review may find a paper with a repo innocent: the repo stays, the note says why
+    rereviewed = bool(re.search(r"^[-*\s]*Re-reviewed by ", t, re.M))
+    check(False, f"decision is '{decision}' but a repo exists" + (" (kept from before the re-review)" if rereviewed else ""),
+          "warn" if rereviewed else "BAD")
 
 xml = next(iter(sorted(glob.glob(str(F / "*.xml")))), None)
 article = norm(" ".join(ET.parse(xml).getroot().itertext())) if xml else ""

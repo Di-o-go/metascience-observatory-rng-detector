@@ -43,18 +43,18 @@ The folder's paper is the LATER one. The EARLIER paper is in `reuse_source/` (PD
    counts for 412 Ethiopian schoolchildren surveyed in 2021; the identical counts in the earlier paper
    describe 412 pregnant women in a different region in 2019".
 
-## Categories
+## Verdicts
 
-- **A**: innocent or explained: quoted with credit, the same public dataset described the same way,
+- **innocent**: innocent or explained: quoted with credit, the same public dataset described the same way,
   a disclosed shared study, a production error by the publisher, or not data at all.
-- **B**: undisclosed reuse that may be honest, or a case you genuinely can't call: e.g. the same
+- **borderline**: undisclosed reuse that may be honest, or a case you genuinely can't call: e.g. the same
   public data used without saying the numbers come from the other paper, a review re-drawing a figure
   without credit, two teams on one dataset with no cross-reference.
-- **C**: the same numbers presented as different things: different populations, places, times,
+- **finding**: the same numbers presented as different things: different populations, places, times,
   experiments or measured variables (a likely sign of copying or fabrication), or one paper's results
   presented as the other's own new findings.
 
-`Worth reporting: yes` for every B or C, and for an A that leaves the published record wrong (a
+`Worth reporting: yes` for every `borderline` or `finding`, and for an `innocent` that leaves the published record wrong (a
 publisher error printing another paper's tables or figures, a PDF that is the wrong article); `no`
 for quoted, public-data, disclosed and not-data cases.
 
@@ -62,17 +62,17 @@ Derived results versus data descriptions: a table that only DESCRIBES a public c
 ages, stages) can be identical in two papers honestly. Numbers that come out of each paper's OWN
 analysis (a risk score's groups, regression coefficients, a model's estimates) cannot be identical for
 two different models, signatures or populations; identical derived results presented as different
-analyses are C.
+analyses are a `finding`.
 
 `Screen artefact: yes` if the shared values are not data at all (graphics, maps, icons, layout,
-axis ticks); that goes with category A.
+axis ticks); that goes with the verdict `innocent`.
 
 ## Write `{FOLDER}/reuse_triage.md`, exactly in this form
 
 ```
 # Data-reuse triage: <folder name>
 
-Category: <A|B|C>
+Verdict: <innocent|borderline|finding>
 Screen artefact: <yes|no>
 Explanation: <quoted|public_dataset|shared_study|publisher_error|not_data|undisclosed_reuse|conflicting_claims|unclear>
 Direction: <later copied earlier|earlier copied later|common source|unclear>

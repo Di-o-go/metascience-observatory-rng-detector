@@ -1,14 +1,14 @@
 """Shared authors across the rng_europepmc_screen paper folders.
 
-usage: python scripts/author_overlap.py SCREEN_DIR [SCREEN_DIR ...] OUT_DIR [--cats ABC] [--skip-group NAME ...]
+usage: python scripts/author_overlap.py SCREEN_DIR [SCREEN_DIR ...] OUT_DIR [--verdicts finding,borderline] [--skip-group NAME ...]
 
 Several screen projects can be given at once (for example rng_europepmc_screen and
-rng_europepmc_screen_pdfs); folders are then named <project>/<folder>. --cats keeps only papers
-whose category is one of the letters given; --skip-group leaves out a grouped folder (for
+rng_europepmc_screen_pdfs); folders are then named <project>/<folder>. --verdicts keeps only papers
+whose verdict is one of those given (comma-separated); --skip-group leaves out a grouped folder (for
 example screen_artefacts).
 
 Reads every paper folder (top level and grouped folders such as likely_innocent/; symlinks
-skipped), takes its category from rng_triage.md (else the phase 1 table review, else
+skipped), takes its verdict from rng_triage.md (else the phase 1 table review, else
 "untriaged"), fetches each paper's OpenAlex authorships by DOI (cached in OUT_DIR), and treats
 two authorships as the same person when they share an OpenAlex author id or ORCID, or the same
 full name at the same institution (OpenAlex sometimes splits one person over several ids).
@@ -27,6 +27,9 @@ import unicodedata
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from rngdetect.report import triage_note  # noqa: E402
 
 REVIEW = Path(__file__).resolve().parents[1] / "runs" / "europepmc_tables_v2_review.csv"
 
@@ -52,8 +55,8 @@ def main():
     args, cats, skip = [], None, set()
     it = iter(sys.argv[1:])
     for a in it:
-        if a == "--cats":
-            cats = set(next(it).upper())
+        if a == "--verdicts":
+            cats = set(next(it).lower().split(","))
         elif a == "--skip-group":
             skip.add(next(it))
         else:
@@ -61,15 +64,15 @@ def main():
     screens, out = [Path(a) for a in args[:-1]], Path(args[-1])
     multi = len(screens) > 1
     out.mkdir(parents=True, exist_ok=True)
-    rev = {r["pmcid"]: r["category"][0] for r in csv.DictReader(open(REVIEW))} if REVIEW.exists() else {}
+    rev = {r["pmcid"]: r["verdict"] for r in csv.DictReader(open(REVIEW))} if REVIEW.exists() else {}
     papers = []
     for screen, d in ((s, d) for s in screens for d in folders(s)):
         if d.parent != screen and d.parent.name in skip:
             continue
         md = json.loads((d / "metadata.json").read_text())
         t = (d / "rng_triage.md").read_text() if (d / "rng_triage.md").exists() else ""
-        m = re.search(r"^\**Category\**:?\**\s*([ABC])", t, re.M | re.I)
-        cat, src = (m.group(1), "triage note") if m else (None, None)
+        v = triage_note.parse(t)[0]
+        cat, src = (v, "triage note") if v else (None, None)
         xml = next(d.glob("*.xml"), None)
         pmcid = ""
         if xml:
@@ -79,7 +82,7 @@ def main():
             cat, src = rev[pmcid], "table review"
         repo = next((x.name for x in d.iterdir() if x.is_dir() and (x / ".git").exists()), "")
         if not cat and repo:
-            cat, src = "C", "case repo"
+            cat, src = "finding", "case repo"
         if cats and (cat or "") not in cats:
             continue
         papers.append(dict(folder=f"{screen.name}/{d.name}" if multi else d.name, group=d.parent.name if d.parent != screen else "", pmcid=pmcid,
@@ -157,7 +160,7 @@ def main():
                                "institutions": sorted(set().union(*[r[3] for r in v]))[:3],
                                "papers": sorted({r[0] for r in v})} for v in ppl]})
     errors = [p["doi"] for p in papers if "error" in cache.get(p["doi"], {})]
-    json.dump({"n_papers": len(papers), "categories": collections.Counter(p["cat"] for p in papers),
+    json.dump({"n_papers": len(papers), "verdicts": collections.Counter(p["cat"] for p in papers),
                "openalex_errors": errors, "clusters": clusters}, open(out / "author_clusters.json", "w"), indent=1)
     print(f"{len(papers)} papers {dict(collections.Counter(p['cat'] for p in papers))}; OpenAlex errors: {len(errors)}")
     print(f"{len(clusters)} clusters covering {sum(len(c['papers']) for c in clusters)} papers\n")
@@ -168,7 +171,7 @@ def main():
         print(f"{k}. {len(c['papers'])} papers [{', '.join(f'{n} {x}' for x, n in sorted(cats.items()))}; "
               f"{sum(1 for p in c['papers'] if p['repo'])} repos] {inst[0] if inst else ''} | {top}")
         for p in c["papers"]:
-            print(f"     {p['cat']:9} {p['year']} | {p['journal']} | https://doi.org/{p['doi']}"
+            print(f"     {p['cat']:15} {p['year']} | {p['journal']} | https://doi.org/{p['doi']}"
                   f"{' | repo' if p['repo'] else ''}{' | ' + p['group'] if p['group'] else ''}")
 
 

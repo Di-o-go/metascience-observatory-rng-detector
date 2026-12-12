@@ -2,23 +2,33 @@
 
     python scripts/run_repo_agents.py SCREEN_DIR [--backend claude|agy] [--parallel 4] [--model M]
         [--ai-name NAME] [--follow UNIT ...] [--interval 900] [--once] [--dry-run]
+        [--rereview LIST [--rereview-with triage|repo]]
 
 Every pass:
 1. **Triage.** Folders with `forensic_review_rng/findings.v2.json` but no `rng_triage.md`, whose
    findings are at least SETTLE_MIN minutes old (so an export still writing is left alone), get
    `scripts/triage_extract.py`. Then a headless Claude CLI agent runs `prompts/triage_agent.md`
    on them, TRIAGE_BATCH folders per agent. The note is checked with `check_repo.py --no-run`.
-2. **Likely innocent.** A folder triaged `Category: A` (disclosed or evident generator use) is
-   moved to `SCREEN_DIR/likely_innocent/<folder>`. The exporter finds grouped folders
-   (workbench.find_paper_dir). Every move is appended to runs/repo_agents/moves.tsv. A folder whose
-   note says `Screen artefact: yes` (the matched values are not data, e.g. plot jitter) goes to
-   `SCREEN_DIR/screen_artefacts/<folder>` instead, whatever its category, and never gets a repo.
-3. **Repos.** Folders triaged B or C whose decision is `pending` and that have no repo get a
+2. **Sorting.** The note's `Verdict:` line is the paper's whole classification, and its folder
+   follows from it (`rngdetect/report/triage_note.py`):
+   - `finding`, `borderline`: stays at the top level of SCREEN_DIR.
+   - `disclosed_use`, `other_innocent`: `SCREEN_DIR/likely_innocent/<folder>`.
+   - `plot_jitter`, `graphic_element`, `loose_fit`: `SCREEN_DIR/screen_artefacts/<folder>`.
+   The exporter finds grouped folders (workbench.find_paper_dir). Every move is appended to
+   runs/repo_agents/moves.tsv. Grouped folders never get a repo.
+3. **Repos.** Top-level folders (finding or borderline) whose decision is `pending` and that have no repo get a
    headless agent running `prompts/reproduction_repo_agent.md` with PUSH = no. The agent
    re-triages, and then builds the repo or writes a note. For points plotted in a PDF figure it
    also draws an overlay image per figure (which points are reproduced) and shows them in the
    README. `check_repo.py` (with the replays) must pass. A failed paper is retried once, with the gate's output added to the prompt. A second
    failure is left for a person (runs/repo_agents/human_queue.txt).
+   The sorting rule is applied after every triage, repo run and re-review, in both directions:
+   a folder moves to the group its note now names, or back to the top level.
+   **Re-review** (`--rereview LIST`, folder names one per line, wherever the folders
+   are): the same triage agent decides each listed folder afresh, with its existing note as a
+   lead, and overwrites the note (`--rereview-with repo` runs the repo agent instead). The
+   earlier note is kept in runs/repo_agents/rereview/. The verdict and the folder follow the new
+   note. One pass, no other folders.
 4. **Push.** Each repo that passes the gate is created in the GitHub org
    Metascience-Observatory-Reproductions as a PRIVATE repo and pushed, by this driver (agents
    can't reach GitHub), and its visibility is checked afterwards. Local repos from earlier runs
@@ -64,6 +74,9 @@ from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HERE))
+from rngdetect.report import triage_note  # noqa: E402
+
 PY = "/home/dan/anaconda3/bin/python"
 GIT_EMAIL = "7319436+delton137@users.noreply.github.com"   # GitHub user delton137
 OUT = HERE / "runs" / "repo_agents"
@@ -71,8 +84,8 @@ SETTLE_MIN = 15
 TRIAGE_BATCH = 5
 TRIAGE_TIMEOUT = 30 * 60
 REPO_TIMEOUT = 60 * 60
-GROUP = "likely_innocent"
-ARTEFACT_GROUP = "screen_artefacts"   # triage says the matched values are not data (e.g. plot jitter)
+GROUP = triage_note.INNOCENT_GROUP            # likely_innocent/
+ARTEFACT_GROUP = triage_note.ARTEFACT_GROUP   # screen_artefacts/: the matched values are not data (e.g. plot jitter)
 ORG = "Metascience-Observatory-Reproductions"
 TOOLS = ["Read", "Write", "Edit", "Glob", "Grep", "Bash"]
 BLOCKED = ["Bash(gh:*)", "Bash(git push:*)", "Bash(gh *)", "Bash(git push *)", "WebSearch"]
@@ -119,20 +132,19 @@ def folders(screen: Path) -> list[Path]:
 
 
 def triage_info(d: Path) -> tuple[str | None, str | None]:
-    p = d / "rng_triage.md"
-    if not p.exists():
-        return None, None
-    t = p.read_text(errors="replace")
-    c = re.search(r"^\**Category\**:?\**\s*([ABC])\b", t, re.M)
-    s = re.search(r"^\**Decision\**:?\**\s*(repo|note only|not reproducible|pending)", t, re.M | re.I)
-    return (c.group(1) if c else None), (s.group(1).lower() if s else None)
+    """(verdict, decision) of the folder's `rng_triage.md` (rngdetect/report/triage_note.py)."""
+    return triage_note.read(d)
 
 
-def is_artefact(d: Path) -> bool:
-    """The triage note's `Screen artefact: yes ...` line (plot jitter, IDs, row numbers ...)."""
-    p = d / "rng_triage.md"
-    return p.exists() and bool(re.search(r"^[-*\s]*\**Screen artefact:?\**:?\s*yes", p.read_text(errors="replace"),
-                                         re.M | re.I))
+def placement(d: Path) -> str | None:
+    """Where the folder's note puts it: ARTEFACT_GROUP, GROUP, "" (top level: a finding or a
+    borderline case), or None when the note has no verdict. The same rule after a first triage, a
+    repo run and a re-review, so a changed note moves the folder either way."""
+    return triage_note.group(triage_info(d)[0])
+
+
+def is_finding(d: Path) -> bool:
+    return triage_note.is_finding(triage_info(d)[0])
 
 
 def has_repo(d: Path) -> bool:
@@ -362,7 +374,7 @@ class State:
 
 def rollout(row: dict) -> None:
     p = HERE / "runs" / "repo_rollout.csv"
-    cols = ["time", "stage", "paper", "category", "decision", "minutes", "agent_exit", "checker", "attempt",
+    cols = ["time", "stage", "paper", "verdict", "decision", "minutes", "agent_exit", "checker", "attempt",
             "backend"]
     with LOCK:
         new = not p.exists()
@@ -382,10 +394,15 @@ def rollout(row: dict) -> None:
             w.writerow({k: row.get(k, "") for k in cols})
 
 
-def move_innocent(screen: Path, d: Path, group: str = GROUP) -> Path:
-    if d.parent != screen:              # already grouped
+def sort_folder(screen: Path, d: Path) -> Path:
+    """Move the folder to where its note puts it (`placement`): into a group, between groups, or
+    back to the top level. Returns the folder's path afterwards."""
+    group = placement(d)
+    if group is None:
         return d
-    dest = screen / group / d.name
+    dest = (screen / group / d.name) if group else (screen / d.name)
+    if dest == d:
+        return d
     if dest.exists():
         log(f"move skipped, {dest} exists: {d.name}")
         return d
@@ -393,7 +410,7 @@ def move_innocent(screen: Path, d: Path, group: str = GROUP) -> Path:
     shutil.move(str(d), str(dest))
     with LOCK, open(OUT / "moves.tsv", "a") as fh:
         fh.write(f"{datetime.now().isoformat(timespec='seconds')}\t{d}\t{dest}\n")
-    log(f"moved to {group}/: {d.name}")
+    log(f"moved to {group or 'the top level'}: {d.name}")
     return dest
 
 
@@ -427,7 +444,7 @@ def push(d: Path) -> str:
 
 
 def autodraft(screen: Path, d: Path) -> None:
-    """A paper the triage leaves at the top level (B or C, not an artefact):
+    """A paper the triage leaves at the top level (verdict finding or borderline):
     draft the journal email with Sonnet, in the background, through the
     toolkit's `draft_batch` (the review page's "Draft email" job; nothing is
     sent). `--new-only`: a paper is drafted once. RNG_AUTODRAFT=0 turns it
@@ -443,7 +460,23 @@ def autodraft(screen: Path, d: Path) -> None:
     log(f"autodraft {d.name}: email draft started (Sonnet), log {logf.name}")
 
 
-def run_triage(batch: list[Path], a, st: State) -> None:
+REREVIEW = """- These folders are being **re-reviewed**. Each already has `rng_triage.md` from an earlier review:
+  read it as a lead, not a verdict, decide afresh from the paper, and overwrite it. The `Verdict:`
+  line states what you conclude now, whatever it said before. If the folder has a reproduction
+  repo (a subfolder with `.git`) and your verdict is still `finding` or `borderline`, write
+  `Decision: repo`; never edit the repo. End the note with the line
+  `- Re-reviewed by {AI_NAME} on {TODAY}; earlier verdict: <the earlier Verdict, or the earlier Category and type>.`"""
+SKIP_EXISTING = "- If a folder already has `rng_triage.md`, leave it unchanged and report it as skipped."
+
+
+def keep_earlier_note(d: Path) -> None:
+    p = d / "rng_triage.md"
+    if p.exists():
+        (OUT / "rereview").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(p, OUT / "rereview" / f"{d.name}.{datetime.now():%Y%m%dT%H%M%S}.md")
+
+
+def run_triage(batch: list[Path], a, st: State, rereview: bool = False) -> None:
     if LIMITED.is_set():
         return
     names = [d.name for d in batch]
@@ -452,36 +485,47 @@ def run_triage(batch: list[Path], a, st: State) -> None:
     subprocess.run([PY, "scripts/triage_extract.py", str(a.screen), "--only", str(lst)], cwd=HERE,
                    capture_output=True, text=True, env=env())
     lst.unlink(missing_ok=True)
-    prompt = (prompt_body("triage_agent.md").replace("{FOLDERS}", "\n".join(str(d) for d in batch))
+    body = prompt_body("triage_agent.md")
+    assert SKIP_EXISTING in body, "triage_agent.md lost its skip-existing rule"
+    if rereview:
+        body = body.replace(SKIP_EXISTING, REREVIEW.replace("{TODAY}", f"{datetime.now():%Y-%m-%d}"))
+        for d in batch:
+            keep_earlier_note(d)
+    prompt = (body.replace("{FOLDERS}", "\n".join(str(d) for d in batch))
               .replace("{AI_NAME}", a.ai_name)) + RESOURCES
     for d in batch:
-        st.bump("triage", d.name)
+        st.bump("rereview" if rereview else "triage", d.name)
     rc, mins = agent(prompt, [a.screen], a.model, TRIAGE_TIMEOUT, OUT / "logs" / f"triage_{names[0]}.log",
                      a.backend)
     if rc == 75:
         for d in batch:
-            st.bump("triage", d.name, -1)
+            st.bump("rereview" if rereview else "triage", d.name, -1)
         log(f"triage batch {names[0]}: usage limit, not counted")
         return
     for d in batch:
         cat, dec = triage_info(d)
         ok, _ = gate(d, run=False) if cat else (False, "")
-        rollout({"time": datetime.now().isoformat(timespec="seconds"), "stage": "triage", "paper": d.name,
-                 "category": cat, "decision": dec, "minutes": round(mins / len(batch), 1), "agent_exit": rc,
-                 "checker": "PASS" if ok else "FAIL", "attempt": st.tries("triage", d.name),
+        rollout({"time": datetime.now().isoformat(timespec="seconds"), "stage": "rereview" if rereview else "triage",
+                 "paper": d.name,
+                 "verdict": cat, "decision": dec, "minutes": round(mins / len(batch), 1), "agent_exit": rc,
+                 "checker": "PASS" if ok else "FAIL",
+                 "attempt": st.tries("rereview" if rereview else "triage", d.name),
                  "backend": a.backend})
-        log(f"triage {d.name}: {cat}/{dec} gate {'PASS' if ok else 'FAIL'}")
-        if ok and is_artefact(d):
-            move_innocent(a.screen, d, ARTEFACT_GROUP)
-        elif cat == "A" and ok:
-            move_innocent(a.screen, d)
-        elif ok and cat in ("B", "C"):
+        log(f"{'re-review' if rereview else 'triage'} {d.name}: {cat}/{dec} gate {'PASS' if ok else 'FAIL'}")
+        if not ok:                         # an unreadable note sorts nothing: left for a person
+            with LOCK, open(OUT / "human_queue.txt", "a") as fh:
+                fh.write(f"{d}\ttriage note fails the gate; folder not sorted\n")
+            continue
+        d = sort_folder(a.screen, d)
+        if is_finding(d):
             autodraft(a.screen, d)
 
 
-def run_repo(d: Path, a, st: State) -> None:
+def run_repo(d: Path, a, st: State, rereview: bool = False) -> None:
     if LIMITED.is_set():
         return
+    if rereview:
+        keep_earlier_note(d)
     st.bump("repo", d.name)
     attempt = st.tries("repo", d.name)
     prior = (d / "rng_triage.md").read_text(errors="replace")[:2500] if (d / "rng_triage.md").exists() else "none"
@@ -505,12 +549,12 @@ def run_repo(d: Path, a, st: State) -> None:
     last.parent.mkdir(exist_ok=True)
     last.write_text(out)
     cat, dec = triage_info(d)
-    rollout({"time": datetime.now().isoformat(timespec="seconds"), "stage": "repo", "paper": d.name, "category": cat,
+    rollout({"time": datetime.now().isoformat(timespec="seconds"), "stage": "repo", "paper": d.name, "verdict": cat,
              "decision": dec, "minutes": round(mins, 1), "agent_exit": rc, "checker": "PASS" if ok else "FAIL",
              "attempt": attempt, "backend": a.backend})
     log(f"repo {d.name}: {cat}/{dec} repo={has_repo(d)} gate {'PASS' if ok else 'FAIL'} ({mins:.0f} min)")
-    if ok and cat == "A":
-        move_innocent(a.screen, d)
+    if ok:                            # the note may have changed the verdict
+        d = sort_folder(a.screen, d)
     if ok and has_repo(d) and a.push:
         push(d)
     if not ok and attempt >= 2:
@@ -518,15 +562,39 @@ def run_repo(d: Path, a, st: State) -> None:
             fh.write(f"{d}\tgate failed twice\n")
 
 
+def rereview_pass(a, st: State) -> int:
+    """Re-review the folders named in --rereview (folder names), wherever they sit."""
+    want = {l.strip() for l in Path(a.rereview).read_text().splitlines() if l.strip() and not l.startswith("#")}
+    todo = []
+    for d in folders(a.screen):
+        if d.name in want and (d / "rng_triage.md").exists():
+            todo.append(d)
+    found = {d.name for d in todo}
+    log(f"re-review ({a.rereview_with} agent): {len(todo)} of {len(want)} listed folders found with a note")
+    if a.dry_run:
+        for d in todo:
+            print("  re-review", d, f"[now {placement(d) or 'top level'}]")
+        return 0
+    if a.rereview_with == "repo":
+        with ThreadPoolExecutor(a.parallel) as ex:
+            list(ex.map(lambda d: run_repo(d, a, st, rereview=True), todo))
+    else:
+        batches = [todo[i:i + TRIAGE_BATCH] for i in range(0, len(todo), TRIAGE_BATCH)]
+        with ThreadPoolExecutor(a.parallel) as ex:
+            list(ex.map(lambda b: run_triage(b, a, st, rereview=True), batches))
+    return len(found)
+
+
 def one_pass(a, st: State) -> int:
+    if a.rereview:
+        return rereview_pass(a, st)
     all_f = folders(a.screen)
     tri = [d for d in all_f if (d / "forensic_review_rng" / "findings.v2.json").exists()
            and not (d / "rng_triage.md").exists() and settled(d) and st.tries("triage", d.name) < 2]
     rep = []
     for d in all_f:
         cat, dec = triage_info(d)
-        if (cat in ("B", "C") and dec == "pending" and not has_repo(d) and not is_artefact(d)
-                and st.tries("repo", d.name) < 2):
+        if dec == "pending" and not has_repo(d) and is_finding(d) and st.tries("repo", d.name) < 2:
             rep.append(d)
     log(f"pass: {len(all_f)} folders; {len(tri)} to triage, {len(rep)} repos to build")
     if a.dry_run:
@@ -541,7 +609,7 @@ def one_pass(a, st: State) -> int:
     # folders triaged just now that need a repo
     for d in folders(a.screen):
         cat, dec = triage_info(d)
-        if (cat in ("B", "C") and dec == "pending" and not has_repo(d) and not is_artefact(d)
+        if (dec == "pending" and not has_repo(d) and is_finding(d)
                 and st.tries("repo", d.name) < 2 and d.name not in {r.name for r in rep}):
             rep.append(d)
     with ThreadPoolExecutor(a.parallel) as ex:
@@ -584,6 +652,10 @@ def main() -> None:
     ap.add_argument("--interval", type=int, default=900)
     ap.add_argument("--once", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--rereview", help="file of folder names to review again (one pass; "
+                                       "their notes are overwritten and the folders re-sorted)")
+    ap.add_argument("--rereview-with", choices=["triage", "repo"], default="triage",
+                    help="agent for --rereview: the triage agent (default) or the repo agent")
     ap.add_argument("--no-push", dest="push", action="store_false",
                     help="build repos locally only (default: push each passing repo to GitHub, private)")
     a = ap.parse_args()
@@ -608,7 +680,7 @@ def main() -> None:
             time.sleep(1800)
             LIMITED.clear()
             continue
-        if a.once or a.dry_run or (not following and n == 0) or not a.follow:
+        if a.once or a.dry_run or a.rereview or (not following and n == 0) or not a.follow:
             break
         if not following:
             continue                     # the followed units are done: drain what is left

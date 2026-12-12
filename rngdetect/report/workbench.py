@@ -1309,7 +1309,7 @@ def _read_triage(path: Path) -> dict[str, dict]:
 
 
 def _add_triage_note(doc: dict, rec: dict) -> None:
-    cat = (rec.get("category") or "").strip()
+    cat = (rec.get("triage") or "").strip()
     note = (rec.get("note") or "").strip()
     text = (f"Preliminary triage by Claude from the XML-table screen, not a review decision: {cat}"
             + (f" ({note})" if note else "") + ".")
@@ -1335,7 +1335,7 @@ def export_europepmc(run_dir: Path, project: Path, *, pmcids: Path | None = None
     is copied (read only from the mirror) to `<paper>/supplementary/` and becomes one more input
     of the paper's single rng run, its rows anchored by the matched cells. Articles with sheet hits
     and no table hit are found through `run_dir`'s manifests and created the same way.
-    `triage`: the table review CSV (category, pmcid, note); each paper's category is added to its
+    `triage`: the table review CSV (triage, pmcid, note); each paper's triage verdict is added to its
     rows' notes as a preliminary triage, never as a review decision.
     `pdf_runs`: `rngdetect pmc-pdfs` runs. Each article with a tier 1-2 (non-jitter) PDF hit gets its
     screened PDF saved permanently as `<paper>/<slug>.pdf` (from `<run>/hit_pdfs/`, else fetched again
@@ -1487,9 +1487,9 @@ def export_europepmc(run_dir: Path, project: Path, *, pmcids: Path | None = None
 
 
 def import_verdicts(csv_path: Path, by_pmcid: dict[str, tuple[Path, dict]], *, log=print) -> dict:
-    """The HTML table reviewer's CSV (`pmcid, verdict, category, auto_category, note, reviewer,
+    """The HTML table reviewer's CSV (`pmcid, verdict, triage, auto_triage, note, reviewer,
     time, title`) as run-scoped reviews: the paper-level verdict goes onto every finding of the
-    paper (`verdict_scope: "paper"`, `rng_category`) and onto a `__paper__` entry, the paper is
+    paper (`verdict_scope: "paper"`, `rng_triage`) and onto a `__paper__` entry, the paper is
     marked complete. Each written decision is read back through `merge_review`: an unknown
     decision would be reverted silently there, and this is where that would surface."""
     from forensic_metascience_ai_toolkit.review_io import RNG_DECISIONS, merge_review, write_review
@@ -1517,7 +1517,7 @@ def import_verdicts(csv_path: Path, by_pmcid: dict[str, tuple[Path, dict]], *, l
         entry = {k: v for k, v in {
             "decision": decision, "reviewer": reviewer, "at": at,
             "note": (r.get("note") or "").strip() or None,
-            "verdict_scope": "paper", "rng_category": (r.get("category") or "").strip() or None,
+            "verdict_scope": "paper", "rng_triage": (r.get("triage") or "").strip() or None,
             "rng_verdict": verdict}.items() if v is not None}
         issues = {f["finding_id"]: dict(entry) for f in doc["findings"]}
         issues["__paper__"] = dict(entry)
