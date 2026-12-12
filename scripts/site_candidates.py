@@ -9,8 +9,8 @@ each with `python -m findings_publisher import europepmc-rng <file>` (the websit
 
 A paper is eligible (`ai_eligible`) when all of these hold:
 - it is not in a group folder such as `likely_innocent/`;
-- `rng_triage.md` gives the verdict `finding` or `borderline` and a decision other than
-  "not reproducible";
+- `rng_triage.md` gives the verdict `finding` (never `borderline`: the site shows no borderline
+  cases, Dan 2026-12-12) and a decision other than "not reproducible";
 - at least one finding of this kind has a replay kit that reproduced every claimed value
   (only those findings are listed);
 - the public text passes the neutral-language check.
@@ -139,7 +139,7 @@ def main(project: Path, out: Path) -> None:
             reason = ("in a group folder" if grouped else
                       "no triage note" if not note else
                       "triage note has no verdict" if not t["verdict"] else
-                      f"verdict {t['verdict']}" if not triage_note.is_finding(t["verdict"]) else
+                      f"verdict {t['verdict']}" if t["verdict"] != "finding" else
                       "not reproducible" if t["decision"] == "not reproducible" else
                       "no fully reproduced block" if not good else
                       "wording check" if BANNED.search(text) else None)
