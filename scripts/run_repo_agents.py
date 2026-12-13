@@ -638,7 +638,7 @@ def active(units: list[str]) -> bool:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("screen", type=Path)
     ap.add_argument("--parallel", type=int, default=4)
     ap.add_argument("--backend", choices=sorted(BACKENDS), default="claude",

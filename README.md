@@ -15,7 +15,9 @@ paper's text, and checks them against precomputed streams of 18 generators (NumP
 A hit shows where the values came from. It does not show intent: simulated data is often
 disclosed, and a plot's jitter is usually seeded. Whether a paper presents generated values as
 measured ones is for a person to judge. We recommend asking an AI agent to review the outputs and
-let you know if any are problematic undisclosed usage. 
+let you know if any are problematic undisclosed usage: this repository's agents do that and build a
+reproduction repo for each finding (see
+[AI screening and reproduction repos](#ai-screening-and-reproduction-repos)).
 
 The method generalises a [PubPeer](https://pubpeer.com) analysis which showed that the "individual participant"
 dots of a paper's figures were due to  `np.random.seed(42)` draws. That analysis replayed one guessed generator and seed.
@@ -24,7 +26,7 @@ dots of a paper's figures were due to  `np.random.seed(42)` draws. That analysis
 
 This code runs fastest on a GPU, and is mainly optimized for GPU, not CPU. 
 
-## Quick start: how to download papers + SI/SM/data with fetchpdf and run the rngdetect code
+## Quick start: how to download papers + SI/SM/data with fetchpdf and run the rngdetect code, AI screening and reproduction repos
 
 [fetchpdf](https://github.com/The-Metascience-Observatory/fetchpdf) downloads a paper from its DOI
 or PMID together with its supplementary files (SI/SM) and linked data deposits, all into one folder.
@@ -77,7 +79,7 @@ pip install -e $TK jsonschema          # a large install: it pulls docling and P
 metascience db-setup                   # asks a few questions; needs PostgreSQL
 
 # 4. Write the run into the paper folders (<paper>/forensic_review_rng/) and push it to the database
-metascience fetch-metadata --project-dir papers/my_project    # optional: titles, authors, journal
+metascience fetch-metadata --project-dir papers/my_project    # metadata.json: titles, authors, journal (step 6 needs it)
 rngdetect export-workbench runs/paper papers/my_project --push
 
 # 5. Start the webapp
@@ -102,6 +104,58 @@ If the toolkit is installed in a different Python environment, run step 4's expo
 interpreter: `PYTHONPATH=$TK/src:. $(metascience python) -m rngdetect.cli export-workbench ...`.
 Details: [docs/review_and_export.md](docs/review_and_export.md#viewing-findings-in-the-workbench)
 and the [webapp README](https://github.com/The-Metascience-Observatory/forensic-metascience-ai-toolkit/blob/main/webapp/README.md#rng-findings-and-other-detector-tracks).
+
+### AI screening and reproduction repos
+
+After step 4, each paper with hits has `forensic_review_rng/findings.v2.json` and a
+`metadata.json` (from `metascience fetch-metadata`; the driver skips folders without one). One driver,
+`scripts/run_repo_agents.py`, then runs headless AI agents over the project folder. It needs the
+[Claude Code](https://claude.com/claude-code) CLI (`claude`), logged in. By default it uses Claude
+Opus 5.5 on the logged-in subscription (`--auth api` uses an API key instead). For pushing to GitHub
+it also needs `gh`, logged in.
+
+```bash
+# 6. AI screening (triage) and reproduction repos, one pass over the project
+python scripts/run_repo_agents.py papers/my_project --dry-run       # list what it would do
+RNG_AUTODRAFT=0 python scripts/run_repo_agents.py papers/my_project --once --no-push
+```
+
+1. **Triage (AI screening).** An agent runs [prompts/triage_agent.md](prompts/triage_agent.md)
+   on each new paper. It reads the paper and the matched values and writes `rng_triage.md`. The
+   note starts with one `Verdict:` line, and the folder moves to match it:
+
+   | Verdict | meaning | folder |
+   |---|---|---|
+   | `finding` | presented as measured data or results, with no disclosure | stays at the top level |
+   | `borderline` | the disclosure is unclear or weak | stays at the top level |
+   | `disclosed_use`, `other_innocent` | the paper says or shows the values are generated | `likely_innocent/` |
+   | `plot_jitter`, `graphic_element`, `loose_fit` | an artefact of the screen | `screen_artefacts/` |
+
+2. **Reproduction repo.** Each `finding` or `borderline` paper gets an agent running
+   [prompts/reproduction_repo_agent.md](prompts/reproduction_repo_agent.md). It checks the
+   triage again and builds a self-contained git repository inside the paper folder, which does not
+   need `rngdetect`. The repo holds the published values, `replay.py` (and `replay.R` or `replay.m`
+   where they apply), `compare.csv`, `checks.py` and a README that explains the finding and how to
+   reproduce it. `scripts/check_repo.py` must pass before the repo counts as done. A paper that fails
+   twice is listed in `runs/repo_agents/human_queue.txt`.
+3. **Push.** Without `--no-push`, the driver creates each passing repo as a **private** repository
+   in the [Metascience-Observatory-Reproductions](https://github.com/Metascience-Observatory-Reproductions)
+   organisation and pushes it. Agents cannot reach GitHub; only the driver pushes. A repo is made
+   public by hand, once the authors and journal have been contacted.
+
+- **Logs:** each agent run gets a log in `runs/repo_agents/logs/` and a row in
+  `runs/repo_rollout.csv`; folder moves are in `runs/repo_agents/moves.tsv`.
+- **Running continuously:** without `--once`, `--follow UNIT ...` repeats a pass every
+  `--interval` seconds while those systemd `--user` units (a running screen, say) are active.
+- **Re-review:** `--rereview LIST` (folder names, one per line) has the triage agent decide those
+  papers again; the old notes are kept in `runs/repo_agents/rereview/`.
+- **Email drafts:** with the toolkit installed, the driver also starts a draft email for each new
+  repo (the toolkit's `draft_batch`; nothing is sent). `RNG_AUTODRAFT=0` turns this off.
+- The verdicts are the AI's. Check `rng_triage.md` and the repo's README before you act on a
+  finding: read the paper's methods and any code it links to.
+
+Details: [docs/review_and_export.md](docs/review_and_export.md#reproduction-repositories) and the
+driver's docstring (`python scripts/run_repo_agents.py --help`).
 
 ## Install
 
