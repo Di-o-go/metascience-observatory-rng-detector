@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pickle
 import re
 import sys
@@ -31,7 +32,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
 from rngdetect.report import triage_note  # noqa: E402
-PROJECT = Path("/home/dan/Dropbox/AAA_METASCIENCE_OBSERVATORY/forensic_metascience_papers/rng_europepmc_screen_pdfs")
+PROJECT = Path(os.environ.get("RNGDETECT_PAPERS_DIR") or HERE.parents[1] / "forensic_metascience_papers") / "rng_europepmc_screen_pdfs"
 CACHE = HERE / "runs" / "jitter_eval"
 
 

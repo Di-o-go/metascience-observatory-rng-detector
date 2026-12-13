@@ -1,8 +1,9 @@
 # Agent prompt: build a reproduction repo for one paper folder
 
 Give this prompt to one agent per paper folder. Replace `{PAPER_FOLDER}` with the folder's
-absolute path, for example
-`/home/dan/Dropbox/AAA_METASCIENCE_OBSERVATORY/forensic_metascience_papers/rng_europepmc_screen/10.1155--2014--198015`.
+absolute path, for example `<papers>/rng_europepmc_screen/10.1155--2014--198015`, and `{SCREEN_DIR}` with
+the folder that holds it. `scripts/run_repo_agents.py` does that, and fills `{RNGDETECT_REPO}` (this
+checkout) and `{PYTHON}` (its interpreter) for the machine it runs on.
 Leave `{PUSH}` as `yes` to create and push the private GitHub repo, or set it to `no` to build it
 locally only.
 
@@ -90,7 +91,7 @@ The findings and the kit are leads, not results. They can be incomplete:
 ## Tools you can use
 
 - **The detector.** The rngdetect repository is at
-  `/home/dan/Dropbox/AAA_METASCIENCE_OBSERVATORY/AA_forensic_metascience/metascience-observatory-rng-detector`.
+  `{RNGDETECT_REPO}`.
   - `python -m rngdetect.cli screen <file.csv> --gpu --deep --jobs 1 --out <dir>` screens any CSV
     you build against every generator and seed of the main index. Use it on columns or row
     blocks the findings did not cover. The GPU is shared, so use `--jobs 1`. VBA, the Excel
@@ -150,7 +151,7 @@ The findings and the kit are leads, not results. They can be incomplete:
   - Don't download anything else.
 - **Shared machine.** Run Python with one math thread (`OMP_NUM_THREADS=1`), use `nice -n 10` for
   anything heavy, and keep at most 2 processes per agent.
-- **Python.** Use `/home/dan/anaconda3/bin/python`. Run `rngdetect` with the rngdetect repository
+- **Python.** Use `{PYTHON}`. Run `rngdetect` with the rngdetect repository
   as the working directory (or on `PYTHONPATH`).
 
 ## Step 0: triage first
@@ -496,10 +497,10 @@ the link back.
 2. Reread the README against the outline and the rules. Check every number in it against
    `compare.csv` or `checks.py`'s output.
 3. Run `git init -b main` in the repo. Then add the replay kit and its README section:
-   `/home/dan/anaconda3/bin/python scripts/backfill_repo_kits.py /home/dan/Dropbox/AAA_METASCIENCE_OBSERVATORY/forensic_metascience_papers/rng_europepmc_screen --paper {PAPER_FOLDER}`
+   `{PYTHON} scripts/backfill_repo_kits.py {SCREEN_DIR} --paper {PAPER_FOLDER}`
    (from the rngdetect repository). Read the section it added and make sure the rest of the
    README doesn't contradict it. Then add the Important notice after the Paper section:
-   `/home/dan/anaconda3/bin/python scripts/add_important.py {PAPER_FOLDER}` (from the rngdetect
+   `{PYTHON} scripts/add_important.py {PAPER_FOLDER}` (from the rngdetect
    repository).
 4. `git add -A`. Confirm nothing under `sources/` is staged, and that no run log, stdout capture or
    `run_meta.json` is (they are not needed to reproduce anything). No committed file may contain an
@@ -508,7 +509,7 @@ the link back.
    set for you, and a personal email in the history fails the QA gate. End the commit message
    with the line `{COMMIT_TRAILER}`.
 5. Run the QA gate from the rngdetect repository:
-   `/home/dan/anaconda3/bin/python scripts/check_repo.py {PAPER_FOLDER}`. It must end in
+   `{PYTHON} scripts/check_repo.py {PAPER_FOLDER}`. It must end in
    `RESULT: PASS`. Fix anything marked `BAD`, amend the commit, and rerun. Look at every `warn`
    line: a quotation it can't find in the article XML must be either corrected or one you took
    from a named supplementary file or earlier version. For a folder with no repo, the gate checks

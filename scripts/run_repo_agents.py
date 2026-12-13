@@ -43,6 +43,11 @@ agy runs with --sandbox and no file access outside the workspace (the repo, the 
 the screen dir); AGY_ALLOW pre-approves common commands but does not confine. Per-folder logs go to
 runs/repo_agents/logs/, and one row per agent run to runs/repo_rollout.csv.
 
+Machine: nothing here or in the prompts names a path of one computer. The agents run the Python that
+runs this driver (set RNGDETECT_PYTHON to use another), and the prompts get it and this checkout's
+location as `{PYTHON}` and `{RNGDETECT_REPO}` (`prompt_body`). Run the driver with the interpreter
+that has rngdetect installed (`pip install -e ".[dev]"`), on Linux or macOS.
+
 Billing (claude backend, --auth): by default (Dan, 2026-12-12) the CLI runs on the logged-in Claude
 Code subscription. --auth api uses the Anthropic API key in ~/.config/ber/anthropic.env
 (ANTHROPIC_API_KEY=...) instead; if an API run fails on billing or the key (credit balance too low,
@@ -64,6 +69,7 @@ import fcntl
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -77,7 +83,9 @@ HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
 from rngdetect.report import triage_note  # noqa: E402
 
-PY = "/home/dan/anaconda3/bin/python"
+# The Python that the agents and the driver's helper scripts run: the interpreter running the driver
+# (the one with rngdetect and its extras installed) unless RNGDETECT_PYTHON names another.
+PY = os.environ.get("RNGDETECT_PYTHON") or sys.executable
 GIT_EMAIL = "7319436+delton137@users.noreply.github.com"   # GitHub user delton137
 OUT = HERE / "runs" / "repo_agents"
 SETTLE_MIN = 15
@@ -96,7 +104,7 @@ BACKENDS = {"claude": ("claude-opus-5-5", "Claude Opus 5.5"),
 # (`ps aux`) still ran, so the list pre-approves, it does not confine; the sandbox and the PATH wrappers
 # are the real limits. Deny rules are meant to win over allow rules (not yet seen in a run).
 AGY_ALLOW = [f"command({c})" for c in (
-    "python", "python3", "/home/dan/anaconda3/bin/python", "rngdetect", "Rscript", "R", "octave",
+    "python", "python3", PY, "rngdetect", "Rscript", "R", "octave",
     "git", "ls", "cat", "head", "tail", "grep", "find", "sed", "awk", "wc", "sort", "uniq", "diff", "cut",
     "tr", "mkdir", "cp", "mv", "rm", "touch", "echo", "printf", "pwd", "cd", "file", "stat", "du",
     "md5sum", "sha256sum", "xxd", "od", "unzip", "tar", "gzip", "pdftotext", "jq", "test", "true",
@@ -118,10 +126,19 @@ def log(msg: str) -> None:
         print(f"{datetime.now().isoformat(timespec='seconds')} {msg}", flush=True)
 
 
+#: Filled in every prompt by `prompt_body`, so no prompt names a path of one machine:
+#: `{PYTHON}` the interpreter (PY) and `{RNGDETECT_REPO}` this checkout, each quoted for the shell.
+MACHINE = {"{PYTHON}": shlex.quote(PY), "{RNGDETECT_REPO}": shlex.quote(str(HERE))}
+
+
 def prompt_body(name: str) -> str:
-    """The agent prompt: the text after the instructions-for-the-operator header (first `---`)."""
+    """The agent prompt: the text after the instructions-for-the-operator header (first `---`), with
+    this machine's interpreter and checkout filled in (MACHINE)."""
     t = (HERE / "prompts" / name).read_text()
-    return t.split("\n---\n", 1)[1].strip() if "\n---\n" in t else t
+    t = t.split("\n---\n", 1)[1].strip() if "\n---\n" in t else t
+    for k, v in MACHINE.items():
+        t = t.replace(k, v)
+    return t
 
 
 def folders(screen: Path) -> list[Path]:
@@ -530,6 +547,7 @@ def run_repo(d: Path, a, st: State, rereview: bool = False) -> None:
     attempt = st.tries("repo", d.name)
     prior = (d / "rng_triage.md").read_text(errors="replace")[:2500] if (d / "rng_triage.md").exists() else "none"
     prompt = (prompt_body("reproduction_repo_agent.md").replace("{PAPER_FOLDER}", str(d)).replace("{PUSH}", "no")
+              .replace("{SCREEN_DIR}", str(d.parent))
               .replace("{PRIOR_TRIAGE}", "\n\n" + prior + "\n")
               .replace("{AI_NAME}", a.ai_name)
               .replace("{COMMIT_TRAILER}", trailer(a.backend, a.ai_name))) + RESOURCES
@@ -667,6 +685,9 @@ def main() -> None:
     a.ai_name = a.ai_name or BACKENDS[a.backend][1]
     if not shutil.which(a.backend):
         sys.exit(f"{a.backend} CLI not found on PATH")
+    if a.follow and not a.once and not shutil.which("systemctl"):
+        sys.exit("--follow watches systemd --user units, and this machine has no systemctl (macOS, say): "
+                 "run single passes with --once instead, for example from cron or launchd")
     a.screen = a.screen.resolve()
     OUT.mkdir(parents=True, exist_ok=True)
     lockf = open(OUT / "driver.lock", "w")

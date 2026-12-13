@@ -7,7 +7,7 @@ Writes runs/rng_papers_year_language.csv. Language rules:
   r, stata  - their own generators
 A paper with several languages is assigned python > matlab > ambiguous > r > stata."""
 import json, glob, os, csv, collections
-P = "/home/dan/Dropbox/AAA_METASCIENCE_OBSERVATORY/forensic_metascience_papers"
+P = os.environ.get("RNGDETECT_PAPERS_DIR") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "forensic_metascience_papers")  # the papers folder
 BUCKETS = {"": "top_level", "likely_innocent": "likely_innocent", "screen_artefacts": "screen_artefact"}
 ORDER = ["python", "matlab", "ambiguous", "r", "stata"]
 

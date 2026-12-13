@@ -112,7 +112,9 @@ After step 4, each paper with hits has `forensic_review_rng/findings.v2.json` an
 `scripts/run_repo_agents.py`, then runs headless AI agents over the project folder. It needs the
 [Claude Code](https://claude.com/claude-code) CLI (`claude`), logged in. By default it uses Claude
 Opus 5.5 on the logged-in subscription (`--auth api` uses an API key instead). For pushing to GitHub
-it also needs `gh`, logged in.
+it also needs `gh`, logged in. Run the driver with the Python that has rngdetect installed: the
+agents use that same interpreter (set `RNGDETECT_PYTHON` to give them another), and the prompts get
+it and this checkout's location filled in, so it works from any folder on Linux or macOS.
 
 ```bash
 # 6. AI screening (triage) and reproduction repos, one pass over the project

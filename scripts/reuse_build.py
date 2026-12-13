@@ -19,6 +19,7 @@ import argparse
 import collections
 import csv
 import json
+import os
 import re
 import sys
 import tempfile
@@ -28,7 +29,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(Path(__file__).parent))
-sys.path.insert(0, "/home/dan/Dropbox/AAA_METASCIENCE_OBSERVATORY/AA_forensic_metascience/forensic-metascience-ai-toolkit/src")
+# The toolkit, if not installed: a checkout beside this one (FORENSIC_TOOLKIT_SRC names another).
+sys.path.append(os.environ.get("FORENSIC_TOOLKIT_SRC") or str(HERE.parent / "forensic-metascience-ai-toolkit" / "src"))
 import reuse_classify as rc  # noqa: E402
 from triage_extract import text, sec_title  # noqa: E402
 

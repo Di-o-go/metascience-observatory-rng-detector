@@ -3,7 +3,7 @@ MATLAB's default (rng(0)/rng('default'), MT19937 seed 5489 internally) is one ba
 plus MATLAB randn (matlab:normal) matches at seed 0. --top-level: top-level papers only."""
 import json, glob, os, sys, collections, textwrap, matplotlib
 matplotlib.use("Agg"); import matplotlib.pyplot as plt
-P = "/home/dan/Dropbox/AAA_METASCIENCE_OBSERVATORY/forensic_metascience_papers"
+P = os.environ.get("RNGDETECT_PAPERS_DIR") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "forensic_metascience_papers")  # the papers folder
 TOP = "--top-level" in sys.argv
 SUBS = [""] if TOP else ["", "likely_innocent", "screen_artefacts"]
 MD = "MATLAB default (0, 5489 internally)"

@@ -42,7 +42,9 @@ HERE = Path(__file__).resolve().parents[1]
 ORG = "Metascience-Observatory-Reproductions"
 IDENTITY = ("delton137", "7319436+delton137@users.noreply.github.com")
 NOREPLY = "@users.noreply.github.com"
-PAPERS = Path("/home/dan/Dropbox/AAA_METASCIENCE_OBSERVATORY/forensic_metascience_papers")
+# Where the screen projects are when no path is given: RNGDETECT_PAPERS_DIR, else
+# forensic_metascience_papers two levels above this checkout.
+PAPERS = Path(os.environ.get("RNGDETECT_PAPERS_DIR") or Path(__file__).resolve().parents[3] / "forensic_metascience_papers")
 BACKUP = Path(os.environ.get("FIX_REPO_BACKUP", Path.home() / "metascience_repo_backups"))
 LOG = HERE / "runs" / "repo_agents" / "identity_fixes.tsv"
 GH = os.environ.get("FIX_REPO_GH", "gh")   # tests point this at a fake

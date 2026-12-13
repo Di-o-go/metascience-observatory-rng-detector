@@ -60,7 +60,7 @@ Other agents are working on other repositories at the same time. Write only insi
      dense, make its markers smaller or thinner rather than adding a zoomed image. The worked example's
      `make_overlays.py` also writes `figure_5_zoom_cvvh_day7.png`; leave that part out when you
      copy it.
-4. Run it: `/home/dan/anaconda3/bin/python make_overlays.py`. Then **open every PNG** (read the
+4. Run it: `{PYTHON} make_overlays.py`. Then **open every PNG** (read the
    image file) and check it: the crop shows the whole figure, every ring is on its dot, every `+`
    is inside its ring, labels don't hide points, the markers are visible against the figure's own
    colours, and the count in the title equals the number of reproduced rows of `compare.csv` for
@@ -88,7 +88,7 @@ Other agents are working on other repositories at the same time. Write only insi
   rerun `replay.py` in the repository (copy the repository to the scratch folder if you need to
   run it).
 - Don't run git at all. The driver commits. Don't download anything.
-- Run Python with `/home/dan/anaconda3/bin/python`, one process at a time, `nice -n 10`.
+- Run Python with `{PYTHON}`, one process at a time, `nice -n 10`.
 - If no overlay can be drawn (for example the reproduced values are not points of a figure in
   the PDF, or the points cannot be located on the page), change nothing in the repository and
   say why in your final message, starting it with `NO OVERLAY:`.

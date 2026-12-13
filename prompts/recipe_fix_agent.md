@@ -40,7 +40,7 @@ reproduced.
    published column (or the repository's published-values file) and run it. Every claimed cell
    must match; if one does not, fix the block, never the claim.
 3. Run the gate's own check from the rngdetect repository and make sure it prints nothing:
-   `/home/dan/anaconda3/bin/python -c "import sys; from pathlib import Path; from rngdetect.report import recipe_check as r; print(*r.problems(Path(sys.argv[1])), sep='\n')" {REPO}`
+   `{PYTHON} -c "import sys; from pathlib import Path; from rngdetect.report import recipe_check as r; print(*r.problems(Path(sys.argv[1])), sep='\n')" {REPO}`
 
 ## Limits
 

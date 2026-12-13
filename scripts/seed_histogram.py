@@ -1,5 +1,5 @@
 import json, os, glob, collections, csv
-P = "/home/dan/Dropbox/AAA_METASCIENCE_OBSERVATORY/forensic_metascience_papers"
+P = os.environ.get("RNGDETECT_PAPERS_DIR") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "forensic_metascience_papers")  # the papers folder
 BUCKETS = {"": "top_level", "likely_innocent": "likely_innocent", "screen_artefacts": "screen_artefact"}
 papers = collections.defaultdict(lambda: collections.defaultdict(set))   # bucket -> seed -> paper ids
 finds = collections.defaultdict(collections.Counter)                    # bucket -> seed -> findings

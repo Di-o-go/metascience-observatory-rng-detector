@@ -1,7 +1,8 @@
 # Agent prompt: triage rng_europepmc_screen paper folders (no repo building)
 
 Give this prompt to one agent per batch of paper folders. Replace `{FOLDERS}` with one absolute
-path per line, and `{AI_NAME}` with the model that runs it.
+path per line, and `{AI_NAME}` with the model that runs it. `scripts/run_repo_agents.py` does
+that, and fills `{RNGDETECT_REPO}` (this checkout) and `{PYTHON}` (its interpreter) for the machine it runs on.
 
 ---
 
@@ -105,6 +106,6 @@ Paper folders:
   and don't run the replay kits or `rngdetect`.
 - If a folder already has `rng_triage.md`, leave it unchanged and report it as skipped.
 - After writing, run
-  `cd /home/dan/Dropbox/AAA_METASCIENCE_OBSERVATORY/AA_forensic_metascience/metascience-observatory-rng-detector && /home/dan/anaconda3/bin/python scripts/check_repo.py <folder> --no-run`
+  `cd {RNGDETECT_REPO} && {PYTHON} scripts/check_repo.py <folder> --no-run`
   for each folder, and fix the note until the triage lines pass. A folder may hold a half-built
   repo from an earlier interrupted run; ignore any repo lines in that output.
