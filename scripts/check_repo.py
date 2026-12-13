@@ -123,7 +123,7 @@ for R in repos:
     words = len(counted.split())
     recipe = recipe_check.problems(R, run_code=RUN)
     check(not recipe, "Finding code is the complete program and runs as it stands" + (f": {recipe[0]}" if recipe else ""))
-    check(words <= 2000, f"README length {words} words (target about 1,800, limit 2,200)", "BAD" if words > 2200 else "warn")
+    check(words <= 2000, f"README length {words} words (target about 1,800, limit 3,000)", "BAD" if words > 3000 else "warn")
     widest = max([l.count("|") - 1 for l in lines if l.startswith("|") and "rngdetect-kit" not in l] + [0])
     check(widest <= 12, f"widest markdown table {widest} columns (target about 10)", "warn")
     check(not (R / ".github").exists(), "no .github/")

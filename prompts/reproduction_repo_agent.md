@@ -325,7 +325,7 @@ points the generator reproduces. Tables and spreadsheets need none of this.
   until they are.
 - Commit the PNGs (each under about 1 MB) and `make_overlays.py`. The PDF stays in `sources/`.
 
-**`README.md` outline** (aim for at most about 1,800 words, never more than 2,200 not counting
+**`README.md` outline** (aim for at most about 1,800 words, never more than 3,000 not counting
 the kit's "Generator details" section or "Figure overlays"; the hand-built examples are 1,200–1,800). Put long lists of
 secondary observations in `checks.py`'s output and summarise them in the README:
 
