@@ -119,7 +119,7 @@ Optional extras, for example `pip install -e ".[gpu,dev]"`:
 | `corpus` | DuckDB, PyArrow | `arxiv-src`, `pmc-pdfs` and the data-reuse scan |
 | `ocr` | pytesseract | rejecting text in raster figures |
 | `workbench` | jsonschema | `export-workbench` and `replay-kits` |
-| `dev` | pytest, matplotlib, DuckDB, PyArrow | the tests and the benchmark |
+| `dev` | pytest, pytest-xdist, matplotlib, DuckDB, PyArrow | the tests and the benchmark |
 
 Optional programs, each used only if present: `Rscript` (R streams when the index is built),
 `unrar` and `7z` (archives), `soffice` (`.doc` files), `tesseract` (rejects text in raster
@@ -268,7 +268,10 @@ python benchmark/make_positives.py benchmark/out
 python benchmark/run_benchmark.py benchmark/out      # needs the full index; about 10 minutes
 ```
 
-The tests build a small index in a temporary folder. The benchmark has 26 synthetic cases with
+The tests build a small index in a temporary folder. They run in parallel (pytest-xdist): one
+worker per core, leaving 4 cores and 8 GiB of memory free, at lower CPU priority (about 1.5 minutes
+on a 20-core machine, against 4.5 serially). `RNGDETECT_TEST_WORKERS=N` sets the number of workers;
+`-n 0` runs them serially. The benchmark has 26 synthetic cases with
 known seeds (figures as PDF, SVG, PNG and JPEG; xlsx and csv columns; shuffled, sorted, rounded
 and trend-plus-noise data; negatives). Its expected results are in
 [docs/method.md](docs/method.md#benchmark).
