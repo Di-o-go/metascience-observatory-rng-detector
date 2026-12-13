@@ -12,6 +12,11 @@ uncommitted edits, and a hash of its code). Bump it by hand:
 
 Two results with the same MAJOR.MINOR differ because of the papers, not the detector.
 
+## 0.4.0 — 2026-12-13
+
+- Seed 1701 added to the default seed list (1,107 seeds). An index built from this release
+  contains it; indexes built earlier do not, and no screen before this release searched it.
+
 ## 0.3.0 — 2026-12-11
 
 - Seed 3141 added to the default seed list (1,106 seeds). An index built from this release

@@ -2,4 +2,4 @@
 
 #: The release number, bumped by hand under the rules in CHANGELOG.md. Also declared in
 #: pyproject.toml; tests/test_tool_stamp.py fails if the two disagree.
-__version__ = "0.3.0"
+__version__ = "0.4.0"
