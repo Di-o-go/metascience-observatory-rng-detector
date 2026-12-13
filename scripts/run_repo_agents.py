@@ -35,7 +35,7 @@ Every pass:
    that pass the gate and have no remote are pushed the same way. A name that already exists on
    GitHub is never touched. Log: runs/repo_agents/pushes.tsv. --no-push turns this off.
 
-Both agents run headless on --backend: the `claude` CLI (default; --model sonnet) or Google
+Both agents run headless on --backend: the `claude` CLI (default; --model claude-opus-5-5) or Google
 Antigravity's `agy` (--model gemini-3.8-flash-high; `agy models` lists the rest), at nice 10 with
 one math thread. The agents' `gh` and `git push` are blocked (claude: --disallowedTools; agy: deny
 rules in --settings, and `gh`/`git` wrappers first on PATH that refuse them); only the driver pushes.
@@ -43,13 +43,13 @@ agy runs with --sandbox and no file access outside the workspace (the repo, the 
 the screen dir); AGY_ALLOW pre-approves common commands but does not confine. Per-folder logs go to
 runs/repo_agents/logs/, and one row per agent run to runs/repo_rollout.csv.
 
-Billing (claude backend, --auth): by default the CLI runs on the Anthropic API with the key in
-~/.config/ber/anthropic.env (ANTHROPIC_API_KEY=...). If an API run fails on billing or the key
-(credit balance too low, spend limit, invalid key), that run is repeated on the logged-in Claude
-Code subscription, and so is every later agent run of this driver. --auth subscription skips the API.
+Billing (claude backend, --auth): by default (Dan, 2026-12-12) the CLI runs on the logged-in Claude
+Code subscription. --auth api uses the Anthropic API key in ~/.config/ber/anthropic.env
+(ANTHROPIC_API_KEY=...) instead; if an API run fails on billing or the key (credit balance too low,
+spend limit, invalid key), that run is repeated on the subscription, and so is every later one.
 
 Concurrency: --parallel sets how many triage batches, then repos, a pass runs at once. API-billed
-agents run up to API_SLOTS (5) at a time across all scripts; subscription runs stay one at a time.
+and CLI-subscription claude agents run up to API_SLOTS (10) at a time across all scripts; agy runs one at a time.
 
 --follow: keep passing every --interval seconds while any of these systemd --user units is
 active, then do one last pass and exit. Without --follow (or with --once) a single pass is made.
@@ -90,7 +90,7 @@ ORG = "Metascience-Observatory-Reproductions"
 TOOLS = ["Read", "Write", "Edit", "Glob", "Grep", "Bash"]
 BLOCKED = ["Bash(gh:*)", "Bash(git push:*)", "Bash(gh *)", "Bash(git push *)", "WebSearch"]
 API_KEY_FILE = Path.home() / ".config" / "ber" / "anthropic.env"   # ANTHROPIC_API_KEY=...; never logged
-BACKENDS = {"claude": ("sonnet", "Claude Sonnet 5.5"),
+BACKENDS = {"claude": ("claude-opus-5-5", "Claude Opus 5.5"),
             "agy": ("gemini-3.8-flash-high", "Gemini 3.8 Flash, Google Antigravity")}
 # agy -p has no tool allowlist flag; these go in --settings. In the smoke test a command not on the list
 # (`ps aux`) still ran, so the list pre-approves, it does not confine; the sandbox and the PATH wrappers
@@ -298,9 +298,9 @@ def _agent(prompt: str, add_dirs: list[Path], model: str, timeout: int, log_path
         via = "" if backend != "claude" else (" via Anthropic API" if key else " via Claude Code subscription")
         fh.write(f"\n===== {datetime.now().isoformat(timespec='seconds')} {backend} model {model}{via}\n")
         fh.flush()
-        # Shared across every script that runs agents (this driver, fix_recipes.py, ...): API-billed
-        # claude runs take one of API_SLOTS slots, every other run the single subscription lock.
-        with agent_slot(backend == "claude" and key is not None):
+        # Shared across every script that runs agents (this driver, fix_recipes.py, ...): claude runs
+        # (API or subscription) take one of API_SLOTS slots, agy runs the single lock.
+        with agent_slot(backend == "claude"):
             t0 = time.time()
             try:
                 r = subprocess.run(cmd, input=stdin, cwd=HERE, stdout=fh, stderr=subprocess.STDOUT, text=True,
@@ -322,14 +322,14 @@ claude = agent   # scripts/fix_recipes.py calls it by this name
 LIMITED = threading.Event()
 API_OUT = threading.Event()     # the API key failed (credits, spend limit, bad key): subscription from now on
 ONE_AT_A_TIME = True            # scripts/backfill_overlays.py --parallel N turns the shared lock off
-API_SLOTS = 5                   # Dan, 2026-11-20: up to 5 API-billed agents at once (subscription runs: one)
+API_SLOTS = 10                  # Dan, 2026-12-12: up to 10 claude agents at once, on the API or the CLI subscription
 
 
 @contextlib.contextmanager
 def agent_slot(api: bool):
-    """Hold an agent slot while the agent runs. Subscription (and agy) runs share the one `agent.lock`,
-    so they stay one at a time (usage limits). API-billed runs take any free `agent_api_<i>.lock` of
-    API_SLOTS, so at most API_SLOTS run at once across all processes. Locks are flock()s: a killed
+    """Hold an agent slot while the agent runs. agy runs share the one `agent.lock`, one at a time.
+    claude runs (API or CLI subscription; Dan, 2026-12-12: "run up to 10 at once") take any free
+    `agent_api_<i>.lock` of API_SLOTS, so at most API_SLOTS run at once across all processes. Locks are flock()s: a killed
     process releases its slot."""
     if not ONE_AT_A_TIME:
         yield
@@ -353,7 +353,7 @@ def agent_slot(api: bool):
                 lk.close()
             return
         time.sleep(5)
-AUTH = {"mode": "api"}          # --auth; module-level so fix_recipes.py's calls get the same default
+AUTH = {"mode": "subscription"} # --auth (Dan, 2026-12-12: the CLI subscription); module-level so fix_recipes.py's calls get the same default
 
 
 class State:
@@ -579,7 +579,8 @@ def rereview_pass(a, st: State) -> int:
         with ThreadPoolExecutor(a.parallel) as ex:
             list(ex.map(lambda d: run_repo(d, a, st, rereview=True), todo))
     else:
-        batches = [todo[i:i + TRIAGE_BATCH] for i in range(0, len(todo), TRIAGE_BATCH)]
+        n = a.batch or TRIAGE_BATCH
+        batches = [todo[i:i + n] for i in range(0, len(todo), n)]
         with ThreadPoolExecutor(a.parallel) as ex:
             list(ex.map(lambda b: run_triage(b, a, st, rereview=True), batches))
     return len(found)
@@ -642,11 +643,11 @@ def main() -> None:
     ap.add_argument("--parallel", type=int, default=4)
     ap.add_argument("--backend", choices=sorted(BACKENDS), default="claude",
                     help="agent CLI: claude (Claude Code) or agy (Google Antigravity)")
-    ap.add_argument("--model", help="default: sonnet (claude), gemini-3.8-flash-high (agy)")
-    ap.add_argument("--auth", choices=["api", "subscription"], default="api",
-                    help="claude backend billing: api (default; the key in ~/.config/ber/anthropic.env, "
-                         "falling back to the Claude Code subscription once the API is out of credits) "
-                         "or subscription (the logged-in Claude Code account only)")
+    ap.add_argument("--model", help="default: claude-opus-5-5 (claude; Dan 2026-12-12: all AI screening on Opus 5.5), gemini-3.8-flash-high (agy)")
+    ap.add_argument("--auth", choices=["api", "subscription"], default="subscription",
+                    help="claude backend billing: subscription (default since 2026-12-12, Dan: the "
+                         "logged-in Claude Code CLI account) or api (the key in ~/.config/ber/anthropic.env, "
+                         "falling back to the subscription once the API is out of credits)")
     ap.add_argument("--ai-name", help="name in notes and commit trailers; default per backend")
     ap.add_argument("--follow", nargs="*", default=[])
     ap.add_argument("--interval", type=int, default=900)
@@ -654,6 +655,8 @@ def main() -> None:
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--rereview", help="file of folder names to review again (one pass; "
                                        "their notes are overwritten and the folders re-sorted)")
+    ap.add_argument("--batch", type=int, help=f"folders per triage agent in --rereview (default {TRIAGE_BATCH}); "
+                    "1 gives each folder its own agent")
     ap.add_argument("--rereview-with", choices=["triage", "repo"], default="triage",
                     help="agent for --rereview: the triage agent (default) or the repo agent")
     ap.add_argument("--no-push", dest="push", action="store_false",

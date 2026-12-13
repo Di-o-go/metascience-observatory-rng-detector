@@ -1,6 +1,6 @@
 """Triage data-reuse paper folders (scripts/reuse_build.py) with one headless agent each.
 
-usage: python scripts/run_reuse_agents.py PROJECT [--only SLUG ...] [--parallel 5] [--model sonnet]
+usage: python scripts/run_reuse_agents.py PROJECT [--only SLUG ...] [--parallel 5] [--model claude-opus-5-5]
                                           [--redo] [--timeout-min 25]
 
 Each folder without `reuse_triage.md` (or every folder with --redo) gets a headless `claude` agent
@@ -100,8 +100,8 @@ def main():
     ap.add_argument("project", type=Path)
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--parallel", type=int, default=5)
-    ap.add_argument("--model", default="sonnet")
-    ap.add_argument("--ai-name", default="Claude Sonnet 5.5")
+    ap.add_argument("--model", default="claude-opus-5-5")
+    ap.add_argument("--ai-name", default="Claude Opus 5.5")
     ap.add_argument("--redo", action="store_true")
     ap.add_argument("--timeout-min", type=int, default=25)
     a = ap.parse_args()

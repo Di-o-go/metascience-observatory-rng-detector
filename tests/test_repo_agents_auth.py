@@ -45,14 +45,19 @@ def _run(D, tmp_path, name="t"):
     return rc, log.read_text()
 
 
-def test_api_key_used_by_default(D, tmp_path):
+def test_subscription_by_default_api_key_with_auth_api(D, tmp_path, monkeypatch):
     (tmp_path / "anthropic.env").write_text('ANTHROPIC_API_KEY="sk-good"\n')
+    assert D.AUTH["mode"] == "subscription"            # Dan, 2026-12-12: the CLI subscription by default
+    rc, out = _run(D, tmp_path, "s")
+    assert "billing=subscription" in out and "sk-good" not in out
+    monkeypatch.setitem(D.AUTH, "mode", "api")
     rc, out = _run(D, tmp_path)
     assert rc == 0 and "billing=api key=sk-good" in out and "via Anthropic API" in out
     assert not D.API_OUT.is_set()
 
 
-def test_out_of_credits_falls_back_to_subscription(D, tmp_path):
+def test_out_of_credits_falls_back_to_subscription(D, tmp_path, monkeypatch):
+    monkeypatch.setitem(D.AUTH, "mode", "api")
     (tmp_path / "anthropic.env").write_text("ANTHROPIC_API_KEY=sk-broke\n")
     rc, out = _run(D, tmp_path, "a")
     assert rc == 0 and "credit balance is too low" in out and out.rstrip().endswith("billing=subscription")
