@@ -374,8 +374,8 @@ def main(argv=None):
     x.add_argument("--no-table-hits", action="store_true",
                    help="(--europepmc) leave the table run's own hits out (it only supplies article XML): "
                         "for a project of PDF findings only")
-    x.add_argument("--triage", default=None, help="(--europepmc) table review CSV (category, pmcid, note): "
-                   "each paper's category is added to its table rows' notes, never as a review decision")
+    x.add_argument("--triage", default=None, help="(--europepmc) table review CSV (triage, pmcid, note): "
+                   "each paper's triage verdict is added to its table rows' notes, never as a review decision")
     x.add_argument("--jobs", type=int, default=8, help="(--europepmc) shard readers")
     x.set_defaults(fn=cmd_export_workbench)
 
@@ -472,7 +472,7 @@ def main(argv=None):
 
     rt = sub.add_parser("review-tables", help="build a standalone HTML reviewer for a Europe PMC table run")
     rt.add_argument("--run", required=True, help="output folder of `rngdetect europepmc`")
-    rt.add_argument("--triage", default=None, help="per-article triage CSV (category, note)")
+    rt.add_argument("--triage", default=None, help="per-article triage CSV (triage, pmcid, note)")
     rt.add_argument("--context", default=None, help="article context JSON (default: RUN/review_context.json)")
     rt.add_argument("--corpus", default=None, help="folder of *.xml.gz shards (default: the 2026-07-25 dump)")
     rt.add_argument("--out", default=None, help="HTML file (default: RUN_reviewer.html)")

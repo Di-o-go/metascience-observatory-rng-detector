@@ -53,7 +53,7 @@ first job is a triage decision for every folder; the expected number of repos is
    - Explain the kit's new statuses: `rule` (round/floor/ceil), values held at a column bound,
      and "within the screen's fit tolerance". Agents should investigate the near-misses and the
      within-fit values (a derived formula? float32 storage?), not report them as reproduced.
-   - Mandatory triage first: write `rng_triage.md` with a category and the quoted disclosure for
+   - Mandatory triage first: write `rng_triage.md` with a verdict (`rngdetect/report/triage_note.py`) and the quoted disclosure for
      every folder, repo or not.
    - Flagged papers that share authors but have no repo yet are listed as "Related flagged paper
      (no reproduction repo yet)" in the README; Stage 5 turns them into links.
@@ -97,7 +97,7 @@ first job is a triage decision for every folder; the expected number of repos is
    - 45-minute timeout per paper, with a log per paper;
    - resumable: skips folders that already have a repo or `rng_triage.md`;
    - after each paper it runs `check_repo.py` and records the outcome in `runs/repo_rollout.csv`
-     (paper, category, decision, minutes, checker, verifier, pushed);
+     (time, stage, paper, verdict, decision, minutes, agent_exit, checker, attempt, backend);
    - a paper that fails the checker is re-queued once, with the checker output appended to the
      prompt; a second failure goes to the human queue.
 4. **Author table for all 191 papers.** Extend `runs/europepmc_tables_v2_authors.csv` (tables
