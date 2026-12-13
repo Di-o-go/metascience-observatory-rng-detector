@@ -127,7 +127,12 @@ The findings and the kit are leads, not results. They can be incomplete:
     that do not match the published figure);
   - `.../rng_europepmc_screen_pdfs/10.1002--acn3.51800/Annals-of-Clinical-and-Translational-Neurology-2023-PMC10351664-10.1002--acn3.51800-edema-plots/`
     (dots of a vector figure in the article PDF: `extract_figure_points.py`, a tolerance in axis
-    units, and `make_overlays.py` with its `overlays/` figures in the README).
+    units, and `make_overlays.py` with its `overlays/` figures in the README);
+  - `.../rng_europepmc_screen/10.1038--s41467-022-35074-y/Nature-Communications-2022-PMC9715945-10.1038--s41467-022-35074-y-glucose-capsule-frequencies/`
+    (source-data columns drawn on the vector figure they belong to: two panels plot the file's
+    values and a third plots another version; a comparison table in the README);
+  - `.../10.1126--sciadv.adx5951/Science-Advances-2025-PMC12571087-10.1126--sciadv.adx5951-potato-leafminer-source-data/`
+    (raster figures: bars and boxes recomputed from the file and drawn on the published panels).
 
 ## Rules
 
@@ -271,8 +276,8 @@ finding for this paper goes in it, and the README explains every one.
 | `checks.py` | consistency checks that need no generator: recomputed summaries, rounding patterns, sign patterns, comparison with an earlier version |
 | `compare.csv` | written by `replay.py`, with the columns below |
 | `extract_figure_points.py` | PDF figure findings only: reads the plotted points and axis ticks from `sources/<doi>.pdf` (PyMuPDF) and writes `<name>.csv` |
-| `make_overlays.py`, `overlays/figure_<N>_overlay.png` | PDF figure findings only: one overlay image per figure with reproduced points; see "Overlay figures" below |
-| `requirements.txt` | `numpy`, plus `scipy` only if `checks.py` needs it, and `pymupdf` and `matplotlib` for a PDF figure finding's scripts |
+| `make_overlays.py`, `overlays/figure_<N>_overlay.png` | PDF figure findings: one overlay image per figure with reproduced points; see "Overlay figures" below. Data-file findings whose values belong to a figure: the file's values drawn on the published figure; see "Figure comparisons" below |
+| `requirements.txt` | `numpy`, plus `scipy` only if `checks.py` needs it, and `pymupdf` and `matplotlib` for `extract_figure_points.py` and `make_overlays.py` |
 | `.gitignore` | the comment `# third-party documents kept for local reference only, not for redistribution`, then `sources/`; then `# run records and logs: kept locally, not published` and the lines `*run_meta*.json`, `*.log`, `*_log.txt`, `log.txt`. Don't cite these files in the README: state the numbers (e.g. sequences tested) in the text |
 | `sources/` | downloaded material; not committed |
 | `rngdetect_replay_kit/` | added by `scripts/backfill_repo_kits.py` in Step 5; don't write it yourself |
@@ -292,7 +297,8 @@ No `.github/workflows` and no CI.
 **Overlay figures (PDF figure findings).** When a finding's `inputs.file` is the article PDF and
 its `location` ends in `x axis` or `y axis` (the matched values are points plotted in a figure;
 `column axis` is a table typeset in the PDF and needs none), the repo must show, on the figure itself, which
-points the generator reproduces. Tables and spreadsheets need none of this.
+points the generator reproduces. A table typeset in the PDF needs none of this. Values in a data
+file get the comparison in the next section instead.
 
 - Write `make_overlays.py` (PyMuPDF, NumPy, matplotlib with `matplotlib.use("Agg")`; no
   `rngdetect` import). Copy the worked
@@ -324,6 +330,81 @@ points the generator reproduces. Tables and spreadsheets need none of this.
   points, and that the markers are visible against the figure's own colours. Fix and rerun
   until they are.
 - Commit the PNGs (each under about 1 MB) and `make_overlays.py`. The PDF stays in `sources/`.
+
+**Figure comparisons (values in a data file).** When the reproduced values are in a data file (a
+supplementary spreadsheet, a source-data workbook, a file in a data repository) and the paper
+plots those values in a figure, the repo must show how the file's values compare with the
+published figure. In some papers they agree point for point. In others the figure was drawn from
+other numbers than the file holds. Either result belongs in the README, so always make the
+comparison when a figure exists.
+
+- **Find the figure.** Use the sheet or file name (`Fig 3b`, `Source Data Fig. 4`), column
+  headers that repeat the figure's axis labels or group names, the figure legends ("source data
+  are provided", "underlying data can be found in S1 Data") and the data availability statement.
+  Cover every panel that contains reproduced cells. If there are more than about six, take the
+  six with the most reproduced cells and name the others under "Not explained".
+- **Get the published figure.** Download the article PDF (and the supplementary PDF for a
+  supplementary figure) to `sources/`. Prefer a vector figure in the PDF. If the figure is a
+  raster image, use the PDF page, or the publisher's full-size figure image when it is sharper.
+- **Use all of the file's data for the panel,** not only the reproduced cells: the other groups,
+  columns and time points of the same panel, and the summary statistics the legend names (mean,
+  SEM, SD, median, quartiles, n), recomputed from the file.
+- **Write `make_overlays.py`** (PyMuPDF, NumPy, matplotlib with `matplotlib.use("Agg")`; no
+  `rngdetect` import). Copy the worked example that fits (vector: glucose-capsule; raster:
+  potato-leafminer) and adapt it. It reads the figure from `sources/`, your transcribed CSV and
+  `compare.csv`, and writes one PNG per panel or figure: `overlays/figure_<N>_overlay.png`
+  (`figure_4b_overlay.png`, `figure_S6_overlay.png`).
+- **Axis calibration comes from the figure's own ticks, and from nothing else.**
+  - Vector figure: read the tick labels and tick positions from the PDF, as
+    `extract_figure_points.py` does.
+  - Raster figure: measure the pixel positions of two labelled ticks on each axis, as far apart
+    as possible, and write them in the script as named constants with a comment saying which
+    ticks they are. Handle a log axis as a log axis.
+  - Never fit, shift or scale the file's values to make them land on the plotted marks. A
+    calibration fitted to the data hides exactly the difference this comparison looks for.
+  - Check the calibration: draw a short mark at every labelled tick value. Each must sit on the
+    published tick. Remove these marks from the final image.
+- **Each PNG has two panels** of the same crop, rendered at about 6 pixels per point:
+  - first: the figure as published, nothing added;
+  - second: the same figure with the file's values drawn on it in the figure's own coordinates.
+    - Cells that `replay.py` reproduces are red. The file's other values for the panel are
+      blue.
+    - Scatter or line plot with both coordinates in the file: a marker at each (x, y).
+    - Dot plot, strip plot or beeswarm (the horizontal position within a group is jitter, and is
+      not in the file): a short horizontal dash at each value's height, across the group's
+      column.
+    - Bars, box plots, lines with error bars: the statistic the legend names, recomputed from
+      the file, as an open marker with caps at the error bar's ends (or dashes at the
+      quartiles), drawn over the published bar or box.
+    - Histogram or fitted curve: recompute it from the file and draw its outline.
+    - A legend for the markers.
+  - If the figure type cannot take an overlay (a heat map, a panel derived from images), replot
+    the panel from the file with the same axis limits, scales, group order and colours, and put
+    the replot next to the published panel. The title says `replotted from <file>`.
+- **Count the agreement.**
+  - Vector figure: extract the plotted points, pair them with the file's values, and count how
+    many file values have a plotted point within a stated tolerance in axis units, and how many
+    plotted points have no file value. Count reproduced cells and other cells separately.
+  - Raster figure: compare each recomputed bar height, box edge or error bar with the published
+    one, read off the image at the calibration's accuracy (state it, e.g. ±0.01).
+  - Write the per-panel numbers to `figure_comparison.csv`, and print them from `checks.py` as
+    a numbered observation.
+- **The title states the result in numbers:** `Fig. 4c: 2,668 of 2,687 plotted points equal a
+  source-data value (±0.05 kHz)`. Titles, labels and README text follow the neutral-language
+  rule. Report what agrees and what differs, with the size and direction of any difference (a
+  shifted plateau, a group with fewer points, bars at other heights). Don't say why.
+- One overlay PNG per panel or figure. Add a second image for a panel only when it shows a
+  difference the overlay cannot (residuals against point number, as in the glucose-capsule
+  example). No close-ups otherwise.
+- **Look at every PNG** (open the image file) before committing, as for PDF figure findings. If
+  the file's values sit beside the plotted marks, first rule out your own error (wrong panel,
+  wrong column, wrong axis of a two-axis plot, linear instead of log, a unit conversion the
+  legend states) before you report a difference.
+- **When no comparison can be made** (the values are in no figure; the figure has no readable
+  axis; the article has no open licence, so its figure cannot be shown), write one sentence in
+  the README's optional section 8 saying which figure the values belong to, if any, and why
+  there is no overlay. With no open licence, still make the comparison locally and report the
+  numbers; write the images under `sources/` and don't commit them.
 
 **`README.md` outline** (aim for at most about 1,800 words, never more than 3,000 not counting
 the kit's "Generator details" section or "Figure overlays"; the hand-built examples are 1,200–1,800). Put long lists of
@@ -410,6 +491,16 @@ secondary observations in `checks.py`'s output and summarise them in the README:
      by one credit line: `Figure <N> of <first author> et al. <year> (<licence, e.g. CC BY 4.0>),
      with markers added.` Take the licence from the article XML's `<license>`. The QA gate fails
      if an overlay image is missing from the README.
+   - **Data-file findings with a figure comparison:** directly after the table, a
+     `## Figure <N> compared with the <file's name in the paper, e.g. source data>` section: a
+     table with one row per panel (plotted points or bars, file values, how many agree and the
+     tolerance), built from `figure_comparison.csv`, then one bullet per panel stating whether
+     the panel plots the file's values and, if not, how it differs, with numbers. Then a
+     `## Figure overlays` section: one sentence explaining the markers, then every image as
+     `![Fig. <N>: published, and with the <file> values drawn on top](overlays/figure_<N>_overlay.png)`,
+     each followed by one credit line: `Fig. <N> of <first author> et al. <year> (<licence>),
+     with the <file> values drawn on top.` Every committed overlay image must be shown in the
+     README.
    - **More than one seed or generator:** directly after the table (and after the overlays, if
      any), a `## Blocks by seed` section. One sentence naming the generator(s) and the number of
      seeds, then a table with one row per seed (and generator, if there are several): seed,
@@ -421,7 +512,7 @@ secondary observations in `checks.py`'s output and summarise them in the README:
      uses. The QA gate does not count this table's rows towards the README length.
 7. **Supporting observations** (`python checks.py`). Each one is numbered, with the numbers.
 8. Optional sections where they apply: an earlier version (cohort size, identical rows), or
-   whether the published figures are plotted from these values.
+   the sentence saying why a data-file finding has no figure comparison.
 9. **Not explained.** Every column, row or stream gap you could not reproduce, and possible
    explanations stated neutrally.
 10. **Open checks.**
@@ -491,9 +582,9 @@ the link back.
 ## Step 5: verify, commit, push
 
 1. Run `python replay.py` (exit 0), `python checks.py`, `octave --no-gui --quiet replay.m` and/or
-   `Rscript replay.R` from inside the repo. Each must report every claimed cell reproduced. For
-   a PDF figure finding, run `python make_overlays.py` last (it reads `compare.csv`) and look at
-   each PNG it writes.
+   `Rscript replay.R` from inside the repo. Each must report every claimed cell reproduced. If
+   the repo has a `make_overlays.py` (a PDF figure finding, or a figure comparison), run it last
+   (it reads `compare.csv`) and look at each PNG it writes.
 2. Reread the README against the outline and the rules. Check every number in it against
    `compare.csv` or `checks.py`'s output.
 3. Run `git init -b main` in the repo. Then add the replay kit and its README section:

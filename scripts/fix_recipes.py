@@ -2,7 +2,7 @@
 (rngdetect/report/recipe_check.py), one repo at a time.
 
 usage:
-  python scripts/fix_recipes.py LIST_OR_REPO... [--model sonnet] [--ai-name NAME] [--no-push]
+  python scripts/fix_recipes.py LIST_OR_REPO... [--model claude-opus-5-5] [--ai-name NAME] [--no-push]
   python scripts/fix_recipes.py LIST_OR_REPO... --add-numpy-import    # mechanical: block only lacks the import
 
 LIST is a text file of repo paths, one per line. For each repo whose block has a problem, an agent
@@ -110,8 +110,8 @@ def fix_agent(repo: Path, a) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("targets", nargs="+", type=Path)
-    ap.add_argument("--model", default="sonnet")
-    ap.add_argument("--ai-name", default="Claude Sonnet 5.5")
+    ap.add_argument("--model", default="claude-opus-5-5")
+    ap.add_argument("--ai-name", default="Claude Opus 5.5")
     ap.add_argument("--no-push", dest="push", action="store_false")
     ap.add_argument("--add-numpy-import", action="store_true")
     a = ap.parse_args()
