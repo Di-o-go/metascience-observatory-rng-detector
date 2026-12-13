@@ -336,9 +336,40 @@ secondary observations in `checks.py`'s output and summarise them in the README:
    and a Europe PMC link.
    - Directly after it comes `## Important` with a fixed notice. Don't write it by hand; step 5
      adds it with `scripts/add_important.py`, and the kit backfill gives the kit's README the same.
-3. **Table or Dataset.** What the values are and what the paper says they are, with quotes: the
+3. **How to reproduce.** `## How to reproduce`, right after the Important notice. A numbered
+   list that someone who has never seen this project can follow on a fresh computer, one action
+   per step, each with its exact command or location (Dan, 2026-12-12: this section must make
+   the steps as clear as possible). The steps, in this order:
+   1. **Find the published values.** Where they are in the paper, precisely enough to open them:
+      the file name and its download link (the journal's or Europe PMC's supplementary file, or
+      the article's DOI link for a table or figure), then the sheet, table or figure panel, and
+      the exact cells, rows or columns (for example "sheet `Data`, column `Weight_kg`, cells
+      C2:C327"). Say that `<name>.csv` in this repository is a transcription of those cells, so a
+      reader can check it against the original.
+   2. **Get the code.** In a code block:
+      `git clone https://github.com/Metascience-Observatory-Reproductions/<repo name>.git` and
+      `cd <repo name>`.
+   3. **Install.** Python 3 and `pip install -r requirements.txt` in a code block; say which
+      generator the replay uses (for example "NumPy's legacy `RandomState`, whose stream has not
+      changed between NumPy versions"). If there is `replay.m` or `replay.R`, also name GNU Octave
+      (or MATLAB) or R.
+   4. **Run the replay.** `python replay.py` in a code block, then its complete printed output in a
+      second code block, copied from a real run in this repository (never typed). Then one
+      sentence on what success looks like: the last line `N of N ...`, exit status 0, and that it
+      writes `compare.csv` (published, generated and diff for every cell).
+   5. **Check it by hand, without this repository's code.** A short snippet (at most about 10
+      lines, in the language of the Finding code) to paste into a plain Python, R or MATLAB/Octave
+      session: set the seed, draw, apply the recipe to the first few values, and print them. Then
+      a small table or list pairing those 3–5 printed values with the published cells they equal,
+      naming each cell. Run the snippet and copy its real output.
+   6. **The other languages** (only if `replay.m` or `replay.R` exists): the command
+      (`octave --no-gui replay.m`, `Rscript replay.R`) and the last line it prints.
+   No step may say "see above", depend on files under `sources/` (they are not published), or
+   leave out a command. The QA gate requires this section, its numbered steps, the `git clone`
+   line and `python replay.py`; it does not count this section towards the README length.
+4. **Table or Dataset.** What the values are and what the paper says they are, with quotes: the
    caption, the methods sentence, the data availability statement.
-4. **Finding.**
+5. **Finding.**
    - The generating code as a code block in the language the authors probably used: MATLAB if
      the stream is MATLAB's default, Python for NumPy, R for R. It is the **complete program**
      that generates every claimed value, runnable as it stands: imports, seed, every column and
@@ -361,10 +392,10 @@ secondary observations in `checks.py`'s output and summarise them in the README:
      - stream positions;
      - derived columns, stating whether they use rounded or unrounded values;
      - that the paper does not say the values were simulated, if that is so.
-   - How to run the replay, and the exact summary line it prints.
+   - One line pointing to "How to reproduce" for running and checking it.
    - Keep this readable without the generator's internals. Put stream bookkeeping (32-bit
      words, polar-normal offsets, alignment) under a **Technical notes** section near the end.
-5. **Published vs generated values.** A table with the paper's own column names, showing
+6. **Published vs generated values.** A table with the paper's own column names, showing
    published and generated (rounded as printed) side by side.
    - Use an HTML `<table>` with `colspan` for two-level headers when there are several columns.
      Show at most about 10 value columns; leave the rest to `compare.csv`.
@@ -387,13 +418,13 @@ secondary observations in `checks.py`'s output and summarise them in the README:
      a sentence or two, any structure the table shows: a seed restarted in another figure or
      sheet (so two blocks share the same draws), seeds that follow a pattern, or draws no block
      uses. The QA gate does not count this table's rows towards the README length.
-6. **Supporting observations** (`python checks.py`). Each one is numbered, with the numbers.
-7. Optional sections where they apply: an earlier version (cohort size, identical rows), or
+7. **Supporting observations** (`python checks.py`). Each one is numbered, with the numbers.
+8. Optional sections where they apply: an earlier version (cohort size, identical rows), or
    whether the published figures are plotted from these values.
-8. **Not explained.** Every column, row or stream gap you could not reproduce, and possible
+9. **Not explained.** Every column, row or stream gap you could not reproduce, and possible
    explanations stated neutrally.
-9. **Open checks.**
-10. **Status.**
+10. **Open checks.**
+11. **Status.**
     - `- Found with \`rngdetect\` version <rngdetect_version from run_meta.json> (<screen>, <date>).`
       The screen is the Europe PMC table screen or the PMC Open Access supplementary-spreadsheet
       screen; the date comes from `run_meta.json`'s `analysed_at`.
@@ -403,8 +434,8 @@ secondary observations in `checks.py`'s output and summarise them in the README:
       establish how or why the values entered the paper.
 
     Don't include a "how it was found" section beyond that first line.
-11. **Related reproductions.** Include only if there is an author overlap; see Step 4.
-12. **About this reproduction.** Use this text, unchanged:
+12. **Related reproductions.** Include only if there is an author overlap; see Step 4.
+13. **About this reproduction.** Use this text, unchanged:
 
     > This repository documents one paper. A short script reproduces values that the paper
     > presents as data or results exactly from a standard random-number generator with a
@@ -423,12 +454,12 @@ secondary observations in `checks.py`'s output and summarise them in the README:
     > anonymisation. The sections above state what the paper says about the values and what is
     > still unexplained.
 
-13. **Files.** `## Files`, then a markdown table of the files.
-14. **Run.** `## Run`, then the commands in one fenced block directly under it:
+14. **Files.** `## Files`, then a markdown table of the files.
+15. **Run.** `## Run`, then the commands in one fenced block directly under it (a short summary for readers who skip "How to reproduce"):
     `pip install -r requirements.txt`, `python replay.py`, `python checks.py`, plus the Octave or R
     command. Use the headings `## Files` and `## Run` exactly once each: the kit backfill inserts
     its "Generator details" section before `## Files` and adds a line to each.
-15. **Funding**, as the very last line:
+16. **Funding**, as the very last line:
     `**Funding stated** (<section name>). "<funding text quoted exactly from the paper>"`.
     - Take it from `<funding-statement>`, a Funding section or the Acknowledgements.
     - If the paper states nothing, write `**Funding stated.** None in the article.`

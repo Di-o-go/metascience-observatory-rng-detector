@@ -98,7 +98,21 @@ for R in repos:
     check(not re.search(r"\b(fabricat\w*|fraud\w*|fake\w*|misconduct)\b", readme, re.I), "no loaded words")
     check("<!-- rngdetect-kit:start -->" in readme and (R / "rngdetect_replay_kit").is_dir(),
           "replay kit backfilled (scripts/backfill_repo_kits.py --paper)")
+    # "How to reproduce" (Dan, 2026-12-12): numbered steps from finding the published cells to a
+    # hand check, with the clone line and `python replay.py`. Repos first committed before the
+    # rule (12:00 EST) only get a warning, so re-gating an older repo does not block its folder.
+    how = re.search(r"^## How to reproduce[^\n]*\n(.*?)(?=^## |\Z)", readme, re.S | re.M)
+    body = how.group(1) if how else ""
+    first = subprocess.run(["git", "-C", str(R), "log", "--reverse", "--format=%cI"],
+                           capture_output=True, text=True).stdout.split()
+    old_repo = bool(first) and first[0] < "2026-12-12T12:00"
+    check(bool(how) and len(re.findall(r"^\d+\. ", body, re.M)) >= 4
+          and "git clone https://github.com/Metascience-Observatory-Reproductions/" in body
+          and re.search(r"python3? replay\.py", body) is not None,
+          "README has '## How to reproduce': numbered steps, the git clone line and `python replay.py`",
+          "warn" if old_repo else "BAD")
     counted = re.sub(r"<!-- rngdetect-kit:start -->.*?<!-- rngdetect-kit:end -->", "", readme, flags=re.S)
+    counted = re.sub(r"^## How to reproduce\n.*?(?=^## )", "", counted, flags=re.S | re.M)   # not counted
     counted = re.sub(r"^## Figure overlays\n.*?(?=^## )", "", counted, flags=re.S | re.M)   # images and their credit lines
     counted = re.sub(r"^## Blocks by seed\n.*?(?=^## )",                    # generated table rows
                      lambda m: "\n".join(x for x in m.group(0).splitlines() if not x.startswith("|")),
