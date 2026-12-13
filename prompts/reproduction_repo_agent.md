@@ -347,6 +347,12 @@ secondary observations in `checks.py`'s output and summarise them in the README:
      "Cells 1-72", not "Cell 1 ... Cell 72"), no "17 more columns", no "constants in replay.py",
      no "the same way". The QA gate runs the block on its own (Python; R; MATLAB code in GNU
      Octave) and it must exit 0.
+   - Write it to be read (Dan, 2026-12-12): walk through the generation step by step, in the
+     order the draws are made, as simply as possible. One step per line or short group, each with
+     a comment saying which column or block it makes; plain loops and named constants rather than
+     clever one-liners, helper functions or vectorised tricks; no checking or printing beyond
+     what writes the values. A reader should be able to follow the program top to bottom without
+     looking anything up.
    - Only if the complete program is over 100 lines: commit it as `generate.<py|m|R>`, show its
      first part in the README, and end the block with the comment line
      `first N of M lines; the full program is generate.<ext>`.
