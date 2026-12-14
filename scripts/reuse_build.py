@@ -109,7 +109,7 @@ def evidence_rows(scan: Path, a: str, b: str) -> list[dict]:
 
 
 def crops(paper_dir: Path, pdf_a: Path, pdf_b: Path, ev: list[dict], tag: str) -> list[str]:
-    import fitz
+    import pymupdf as fitz
     by_pages = collections.defaultdict(list)
     for e in ev:
         by_pages[(e["earlier_or_a"]["page"], e["later_or_b"]["page"])].append(e)

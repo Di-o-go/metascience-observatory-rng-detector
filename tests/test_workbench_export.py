@@ -21,7 +21,7 @@ from rngdetect.report import workbench
 @pytest.fixture(scope="module")
 def project(tmp_path_factory, small_index_dir):
     """A two-paper project: one seeded strip plot, one figure-free PDF."""
-    import fitz
+    import pymupdf as fitz
     import matplotlib
     matplotlib.use("agg")
     import matplotlib.pyplot as plt

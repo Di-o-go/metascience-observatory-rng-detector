@@ -86,7 +86,7 @@ def build_one(folder: Path) -> str:
 
     pdf_vector.sequences_from_family = spy
     try:
-        import fitz
+        import pymupdf as fitz
         doc = fitz.open(str(pdfs[0]))
         # parse only the pages that carried findings (the rest cannot change the score)
         for pno in sorted(pages):

@@ -20,7 +20,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-import fitz
+import pymupdf as fitz
 
 UA = {"User-Agent": "rngdetect-testset/0.1 (metascience research)"}
 

@@ -15,7 +15,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-import fitz
+import pymupdf as fitz
 
 STOP = set("a an the of and or in on for to with by from at as is are be via using its into".split())
 NOT_ARTICLE = re.compile(r"supplementary (information|materials?|data|figures?)\b|peer review file|"

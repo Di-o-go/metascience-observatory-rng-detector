@@ -49,7 +49,7 @@ def test_html_table(tmp_path):
 
 def test_pdf_text_table_without_rules(tmp_path):
     """A journal-style table with no ruling lines: the column is rebuilt from aligned words."""
-    import fitz
+    import pymupdf as fitz
     vals = _seeded(14, 5489)
     doc = fitz.open()
     page = doc.new_page()
@@ -92,7 +92,7 @@ def test_each_table_is_read_once_whatever_the_heap_looks_like():
 
 
 def _ruleless_table_pdf(tmp_path, vals):
-    import fitz
+    import pymupdf as fitz
     doc = fitz.open()
     page = doc.new_page()
     for i, v in enumerate(vals):
@@ -147,7 +147,7 @@ def test_pdf_table_hit_falls_back_to_its_page(tmp_path):
 
 def test_pdf_table_finding_boxes_every_matched_column(tmp_path):
     """One finding (page, generator, seed) can cover several matched columns: each gets a box."""
-    import fitz
+    import pymupdf as fitz
     from rngdetect.report.workbench import _figure_row
     vals = _seeded(14, 5489)
     doc = fitz.open()

@@ -53,7 +53,7 @@ def figure_section(paper: Path, root) -> list[str]:
         return []
     out = ["## Figure findings (look at the pictures)", ""]
     try:
-        import fitz
+        import pymupdf as fitz
     except ImportError:
         fitz = None
     for n, r in enumerate(rows, 1):

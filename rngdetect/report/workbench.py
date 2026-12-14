@@ -157,7 +157,7 @@ def _pdf_table_cells_bbox(hit: dict, file: Path, page: int) -> list[float] | Non
     `obs_start:obs_end` (or `member_indices`). None when the label is not found again or the
     re-read values differ from the hit's."""
     try:
-        import fitz
+        import pymupdf as fitz
         from ..sources.fulltext_tables import pdf_numeric_columns
         doc = fitz.open(str(file))
         if not 1 <= page <= len(doc):
@@ -209,7 +209,7 @@ def _page_bbox_anchor(hit: dict, file: Path) -> tuple[dict | None, str | None]:
                 "bbox": [round(x0 - pad, 2), round(y0 - pad, 2), round(x1 + pad, 2), round(y1 + pad, 2)]}, None
     if kind == "pdf_image":
         try:
-            import fitz
+            import pymupdf as fitz
             doc = fitz.open(str(file))
             pg = doc[page - 1]
             info = pg.get_images(full=True)[(_image_index(hit.get("locator", "")) or 1) - 1]
