@@ -55,6 +55,7 @@ def cmd_stata_seeds(a):
 
 def cmd_extract(a):
     from .sources import registry
+    registry.set_raster(a.raster)
     seqs = registry.extract(a.path)
     print(f"{len(seqs)} sequences")
     for s in seqs:
@@ -95,7 +96,7 @@ def cmd_screen(a):
         a.gpu = False
     if a.matchers == "auto":       # the paired scan takes ~1-2 min per raster family on the CPU, seconds on the GPU
         a.matchers = "ordered,sorted,trend,paired" if a.gpu else "ordered,sorted,trend"
-        if not a.gpu:
+        if not a.gpu and a.raster:
             print("note: paired (x, y) matching for raster scatters runs with --gpu "
                   "(or add it on the CPU with --matchers ordered,sorted,trend,paired)", file=sys.stderr)
     if a.out is None:
@@ -105,11 +106,11 @@ def cmd_screen(a):
         out = lambda res: print(json.dumps(res, indent=1 if a.verbose else None)[:20000] if a.verbose else _brief(res))
         if a.margin_bits != "auto":
             for p in a.inputs:
-                out(screen_file(p, a.index, a.deep, a.gpu, tuple(a.matchers.split(","))))
+                out(screen_file(p, a.index, a.deep, a.gpu, tuple(a.matchers.split(",")), a.raster))
             return
         from .screen import apply_set_margin, auto_margin_bits, collect_paths
-        results = [screen_file(p, a.index, a.deep, a.gpu, tuple(a.matchers.split(",")))
-                   for p in collect_paths(a.inputs)]
+        results = [screen_file(p, a.index, a.deep, a.gpu, tuple(a.matchers.split(",")), a.raster)
+                   for p in collect_paths(a.inputs, raster=a.raster)]
         n = sum(r.get("n_sequences") or 0 for r in results)
         bits = auto_margin_bits(n)
         kept, aside = apply_set_margin(results, bits)
@@ -118,7 +119,7 @@ def cmd_screen(a):
         print(f"auto margin: {n:,} sequences -> {bits:.1f} bits; kept {kept} hits, set aside {aside}", file=sys.stderr)
     else:
         screen_paths(a.inputs, a.out, jobs=a.jobs, index_dir=a.index, deep=a.deep, nice=a.nice, gpu=a.gpu,
-                     matchers=tuple(a.matchers.split(",")), margin=a.margin_bits)
+                     matchers=tuple(a.matchers.split(",")), margin=a.margin_bits, raster=a.raster)
 
 
 def _brief(res) -> str:
@@ -310,6 +311,7 @@ def main(argv=None):
 
     e = sub.add_parser("extract", help="list the sequences an input yields (no matching)")
     e.add_argument("path")
+    e.add_argument("--raster", action="store_true", help="also read raster figures (image files, images in PDFs)")
     e.set_defaults(fn=cmd_extract)
 
     s = sub.add_parser("screen", help="screen files or folders")
@@ -322,6 +324,9 @@ def main(argv=None):
     s.add_argument("--deep", action="store_true", help="order-free, coarse, trend and paired matching against every indexed seed, not only the shortlist (slow on CPU; use with --gpu)")
     s.add_argument("--gpu", action="store_true", help="propose order-free, coarse, trend and paired candidates on a CUDA GPU (PyTorch); "
                    "verification stays on the CPU. Each worker holds about 2 GB of GPU memory (every stream, for the trend pass), so use few --jobs")
+    s.add_argument("--raster", action="store_true",
+                   help="also read raster figures: image files (PNG, JPEG, TIFF, ...) and images embedded in PDFs. "
+                        "Off by default: marker detection in images is not yet validated on real papers beyond one known case")
     s.add_argument("--matchers", default="auto",
                    help="comma-separated passes to run: ordered, sorted, trend (trend plus noise), "
                         "paired (x, y scatter points without drawing order, e.g. raster images). "

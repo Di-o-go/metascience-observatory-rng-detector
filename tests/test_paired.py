@@ -88,7 +88,7 @@ def test_screen_jpeg_end_to_end(small_index_dir, tmp_path):
     p = tmp_path / "scatter.jpg"
     _scatter_jpeg(p, seed=7)
     screen._INDEX = None
-    res = screen.screen_file(p, small_index_dir, gpu=True, matchers=("paired",))
+    res = screen.screen_file(p, small_index_dir, gpu=True, matchers=("paired",), raster=True)
     assert res["error"] is None
     ph = [h for h in res["hits"] if h["kind"] == "paired"]
     assert ph and ph[0]["seed"] == 7 and ph[0]["tier"] == 2 and ph[0]["offset"] == 0

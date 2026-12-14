@@ -83,8 +83,9 @@ def test_svg_adapter(figure_files, small_index_dir):
     assert any(seed == SEED and fam_ == "normal" and n >= 40 for seed, fam_, _, _, n in found)
 
 
-def test_raster_adapter_unordered(figure_files, small_index_dir):
+def test_raster_adapter_unordered(figure_files, small_index_dir, monkeypatch):
     files, _ = figure_files
+    monkeypatch.setattr(registry, "RASTER", True)         # raster figures are off by default
     seqs = registry.extract(files["png_sparse"])
     assert seqs and all(not s.ordered for s in seqs)
     ix = StreamIndex(small_index_dir)

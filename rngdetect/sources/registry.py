@@ -24,16 +24,35 @@ _HTML = {".html", ".htm"}
 
 SUPPORTED = _PDF | _SVG | _RASTER | _TABULAR | _XML | _HTML | _ARCHIVE | _DOCX
 
+# Raster figures (image files, and images embedded in PDFs) are read only on request. Marker
+# detection in images is tested on generated plots and on one published figure known in advance
+# (the JPEG scatter of 10.1057/s41599-025-04878-w, Fig. 2); no screen has yet found a paper
+# through it (2026-12-14). It is off unless the caller turns it on: `rngdetect screen --raster`,
+# `screen_file(..., raster=True)`, or `set_raster(True)` before `extract`.
+RASTER = False
+
+
+def set_raster(on: bool) -> None:
+    """Turn raster figure reading on or off for this process (image files and PDF images)."""
+    global RASTER
+    RASTER = bool(on)
+
+
+def is_raster(path: str | Path) -> bool:
+    return Path(path).suffix.lower() in _RASTER
+
 
 def adapters_for(path: str | Path) -> list[Callable[[str], list[Sequence]]]:
     suf = Path(path).suffix.lower()
     if suf in _PDF:
         from . import pdf_vector
-        return [pdf_vector.extract]
+        return [lambda p: pdf_vector.extract(p, include_images=RASTER)]
     if suf in _SVG:
         from . import svg
         return [svg.extract]
     if suf in _RASTER:
+        if not RASTER:
+            return []
         from . import raster
         return [raster.extract]
     if suf in _TABULAR:

@@ -71,7 +71,8 @@ How `rngdetect` matches values to generator streams, how it decides a match is r
    is a binomial tail, less the search size and the four fitted parameters, and a match must
    explain at least half the markers. Shortlist: ~1–2 s per 100-point family on the GPU;
    all seeds with `--deep`: about a minute. It runs by default with `--gpu`; on the CPU, add it with `--matchers`.
-   This pass found a published JPEG scatter of overlapping cross markers at seed 42 in both of its groups.
+   This pass found a published JPEG scatter of overlapping cross markers at seed 42 in both of its groups
+   (a case known in advance). Raster figures are read only with `--raster` since 0.6.0.
 
 ## Acceptance rule and evidence tiers
 
@@ -152,8 +153,9 @@ pass (about 2 GB of GPU memory with the main index), so run it with few workers,
 `--jobs 4`. GPU workers start with `spawn`, since CUDA does not survive `fork`.
 
 The reference main index (built with `--generators numpy_,python_random,r_mt,matlab,stata_` and the
-MATLAB export) holds 32,038 streams of 16,000 draws (29 stream types × 1,105 seeds; R and Stata
-take the 1,104 seeds below 2^31), with 469 million fingerprints in one sorted shard per stream
+MATLAB export) holds 34,246 streams of 16,000 draws (31 stream types × 1,105 seeds; R and Stata
+take the 1,104 seeds below 2^31; the two Stata `rnormal()` types come from the Stata 19 export
+of 2026-12-14), with 502 million fingerprints in one sorted shard per stream
 type. Sharding bounds the build's memory and lets a new generator be added as a shard. Three more
 indexes are kept apart and used with `--index`:
 - `index_vba`: 6,630 streams (1,105 seeds × 3 seeding modes, minus `Rnd(-0)`, plus the one

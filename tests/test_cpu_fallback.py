@@ -38,10 +38,10 @@ def test_warning_is_yellow_on_a_terminal(monkeypatch, capsys):
 def test_screen_gpu_flag_falls_back(no_cuda, monkeypatch, capsys, tmp_path):
     import rngdetect.screen as screen
     calls = []
-    monkeypatch.setattr(screen, "screen_file", lambda p, index, deep, use_gpu, matchers: calls.append(use_gpu) or {})
+    monkeypatch.setattr(screen, "screen_file", lambda p, index, deep, use_gpu, matchers, raster: calls.append(use_gpu) or {})
     monkeypatch.setattr(cli, "_brief", lambda res: "")
     a = SimpleNamespace(gpu=True, matchers="auto", out=None, margin_bits=None, inputs=[tmp_path / "x.csv"],
-                        index=None, deep=False, verbose=False)
+                        index=None, deep=False, verbose=False, raster=False)
     cli.cmd_screen(a)
     assert calls == [False] and a.matchers == "ordered,sorted,trend"
     assert "--gpu ignored" in capsys.readouterr().err

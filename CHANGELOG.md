@@ -12,6 +12,17 @@ uncommitted edits, and a hash of its code). Bump it by hand:
 
 Two results with the same MAJOR.MINOR differ because of the papers, not the detector.
 
+## 0.6.0 — 2026-12-14
+
+- Raster figures are off by default in `rngdetect screen` and `rngdetect extract`: image files
+  (PNG, JPEG, TIFF, BMP, WebP, GIF) in a folder are not screened, and images embedded in PDFs
+  are not read. `--raster` (or `screen_file(..., raster=True)`) turns both on. A result's
+  `options.raster` records the choice, and the run log says how many image files were left out.
+- Why: marker detection in images is tested on generated plots and one published JPEG known in
+  advance (10.1057/s41599-025-04878-w, Fig. 2); no screen has found a paper through it. That
+  case, and any earlier `pdf_image` or `raster` hit, now needs `--raster` to be reproduced.
+- The corpus screens never read raster figures and are unchanged.
+
 ## 0.5.0 — 2026-12-14
 
 - `rngdetect screen` finds a block of rounded values that does not start its column. The
@@ -23,6 +34,10 @@ Two results with the same MAJOR.MINOR differ because of the papers, not the dete
   column is also matched on its own at its own precision (`extra.block_precision` on the hit).
   Before, the column's finest cells set a tolerance no rounded block could meet.
 - The CPU correlation scan uses FFTs (about 2 s per coarse column on the shortlist, was about 9 s).
+- Stata `rnormal()` is indexed (`stata_mt64:normal`, `stata_kiss32:normal`, 1,104 seeds each, main and
+  decoy index) from a Stata 19 export; `scripts/stata_export.do` replaces `stata_export_rnormal.do`,
+  with `scripts/make_stata_package.py` and `rngdetect stata-check`. The reference index was rebuilt
+  with the seed list it had before (1,105 seeds): the MATLAB export lacks seeds 3141 and 1701.
 - Case: Source Data of 10.1038/s41586-026-10464-0, Fig. 2d, 10 degree column
   (`tests/test_mid_column_blocks.py`). The corpus screens (fused GPU scan) are unchanged.
 

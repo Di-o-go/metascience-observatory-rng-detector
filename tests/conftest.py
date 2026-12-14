@@ -52,6 +52,14 @@ from rngdetect.index.build import build_index
 TEST_SEEDS = list(range(0, 24)) + [42, 123]
 
 
+@pytest.fixture(autouse=True)
+def _raster_off_after_each_test():
+    """`screen_file(raster=True)` turns raster reading on for the process; no test inherits it."""
+    yield
+    from rngdetect.sources import registry
+    registry.set_raster(False)
+
+
 @pytest.fixture(scope="session")
 def small_index_dir(tmp_path_factory):
     d = tmp_path_factory.mktemp("index")

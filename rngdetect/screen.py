@@ -246,13 +246,16 @@ def sequence_stats(seqs: list[Sequence]) -> dict:
 
 
 def screen_file(path: str | Path, index_dir: Path | None = None, deep: bool = False, gpu: bool = False,
-                matchers: tuple[str, ...] = ALL_MATCHERS) -> dict:
+                matchers: tuple[str, ...] = ALL_MATCHERS, raster: bool = False) -> dict:
+    """`raster`: also read raster figures (image files, images embedded in PDFs). Off by default:
+    see sources/registry.py."""
     from .provenance import now_iso, stamp
     t0 = time.time()
     path = str(path)
     result = {"file": path, "analysed_at": now_iso(), "n_sequences": 0, "hits": [], "error": None,
-              "options": {"deep": bool(deep), "gpu": bool(gpu), "matchers": list(matchers)}}
+              "options": {"deep": bool(deep), "gpu": bool(gpu), "matchers": list(matchers), "raster": bool(raster)}}
     try:
+        registry.set_raster(raster)
         index = _index(index_dir)
         result["provenance"] = stamp(str(index.path))
         from .sources import archive as _archive, raster as _raster, tabular as _tabular
@@ -309,19 +312,20 @@ def _alarm(signum, frame):
 
 def _worker(args):
     import signal
-    path, out_dir, index_dir, deep, gpu, matchers = args
+    path, out_dir, index_dir, deep, gpu, matchers, raster = args
     out = Path(out_dir) / (_safe_name(path) + ".json")
     if out.exists():
         return path, "skipped"
     signal.signal(signal.SIGALRM, _alarm)
     signal.alarm(FILE_TIMEOUT_S)
     try:
-        res = screen_file(path, index_dir, deep, gpu, matchers)
+        res = screen_file(path, index_dir, deep, gpu, matchers, raster)
     except _Timeout:
         from .provenance import now_iso, stamp
         res = {"file": path, "analysed_at": now_iso(), "n_sequences": None, "hits": [],
                "error": f"timeout after {FILE_TIMEOUT_S}s", "seconds": FILE_TIMEOUT_S,
-               "provenance": stamp(), "options": {"deep": bool(deep), "gpu": bool(gpu), "matchers": list(matchers)}}
+               "provenance": stamp(),
+               "options": {"deep": bool(deep), "gpu": bool(gpu), "matchers": list(matchers), "raster": bool(raster)}}
     finally:
         signal.alarm(0)
     tmp = out.with_name(out.name + ".tmp")          # a kill mid-write must not leave a cut file that
@@ -331,12 +335,22 @@ def _worker(args):
     return path, f"tier {best}" if best else ("error" if res["error"] else "clean")
 
 
-def collect_paths(inputs: list[str]) -> list[str]:
+def collect_paths(inputs: list[str], raster: bool = True, skipped: list[str] | None = None) -> list[str]:
+    """Files to screen: each input file, and every supported file under each input folder.
+    `raster=False` leaves out the image files of a folder (appended to `skipped` when given); a
+    file named as an input is kept, and `screen_file` then reads no sequences from it."""
     paths: list[str] = []
     for inp in inputs:
         p = Path(inp)
         if p.is_dir():
-            paths += [str(q) for q in sorted(p.rglob("*")) if q.suffix.lower() in registry.SUPPORTED and q.is_file()]
+            for q in sorted(p.rglob("*")):
+                if q.suffix.lower() not in registry.SUPPORTED or not q.is_file():
+                    continue
+                if not raster and registry.is_raster(q):
+                    if skipped is not None:
+                        skipped.append(str(q))
+                    continue
+                paths.append(str(q))
         elif p.is_file():
             paths.append(str(p))
     return paths
@@ -407,7 +421,8 @@ def _apply_auto_margin(paths: list[str], out_dir: Path, log=print) -> dict:
 
 def screen_paths(inputs: list[str], out_dir: str | Path, jobs: int = 8, index_dir: Path | None = None,
                  deep: bool = False, nice: int = 10, gpu: bool = False, log=print,
-                 matchers: tuple[str, ...] = ALL_MATCHERS, margin: float | str | None = None) -> None:
+                 matchers: tuple[str, ...] = ALL_MATCHERS, margin: float | str | None = None,
+                 raster: bool = False) -> None:
     """`margin`: evidence margin in bits (default evidence.MARGIN_BITS = 10, per sequence). For a set
     with N sequences, 10 + log2(N) keeps the expected chance matches over the whole set near 2^-10;
     "auto" screens at 10 bits and then applies 10 + log2(N) with N counted over the run's files."""
@@ -416,12 +431,17 @@ def screen_paths(inputs: list[str], out_dir: str | Path, jobs: int = 8, index_di
         margin = None
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    paths = collect_paths(inputs)
+    images: list[str] = []
+    paths = collect_paths(inputs, raster=raster, skipped=images)
+    if images:
+        log(f"raster figures are off: {len(images)} image files not screened, and images inside PDFs are not read "
+            "(--raster turns them on)")
     log(f"{len(paths)} files -> {out_dir} with {jobs} workers" + (" (GPU)" if gpu else "") + (" (deep)" if deep else "")
+        + (" (raster figures on)" if raster else "")
         + (f", margin {margin} bits" if margin is not None else "")
         + (", margin auto (hits below 10 + log2(N) are set aside at the end)" if auto else ""))
     t0 = time.time()
-    tasks = [(p, str(out_dir), index_dir, deep, gpu, tuple(matchers)) for p in paths]
+    tasks = [(p, str(out_dir), index_dir, deep, gpu, tuple(matchers), bool(raster)) for p in paths]
     counts: dict[str, int] = defaultdict(int)
     from .match import evidence
     margin_before = evidence.MARGIN_BITS

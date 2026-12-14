@@ -270,8 +270,9 @@ Details, and what is not covered: [docs/generators.md](docs/generators.md).
 
 Inputs, chosen by file extension:
 
-- **Figures:** PDF and SVG (vector markers, in drawing order); PNG, JPEG, TIFF, BMP, WebP and GIF
-  (marker detection, order-free and paired matching only).
+- **Figures:** PDF and SVG (vector markers, in drawing order). With `--raster` also PNG, JPEG,
+  TIFF, BMP, WebP and GIF files and the images inside PDFs (marker detection, order-free and
+  paired matching only). Raster figures are off by default: see Limits.
 - **Tables in a paper's text:** JATS or Elsevier XML, HTML, PDF, and Word (`.docx`, `.doc`).
 - **Data files:** xlsx, xlsm, xlsb, xls, csv, tsv, txt; SPSS, Stata and SAS files; R (`.rds`,
   `.RData`); MATLAB (`.mat`).
@@ -302,6 +303,7 @@ Options of `screen`:
 | `--gpu` | propose candidates on a CUDA GPU (about 10 times faster on the test files); every candidate is still verified on the CPU, and both backends return the same hits. Without a usable CUDA device it warns and runs on the CPU. Each worker holds about 2 GB of GPU memory, so use few `--jobs` |
 | `--deep` | run the order-free, rounded-column, trend and paired passes at every indexed seed, not only the 32 most common. Slow without `--gpu` |
 | `--index DIR` | screen against another index |
+| `--raster` | also read raster figures: image files and the images embedded in PDFs. Off by default |
 | `--matchers LIST` | choose passes: `ordered`, `sorted`, `trend`, `paired` (default: all four with `--gpu`, the first three without) |
 | `--margin-bits N` | the evidence margin (default 10). For a set of N sequences use 10 + log2(N), or `auto` to have it worked out at the end of the run (summary in `<out>/margin.json`) |
 | `--jobs N`, `--nice N` | worker processes (default: half the CPUs) and their niceness |
@@ -335,7 +337,10 @@ and trend-plus-noise data; negatives). Its expected results are in
 ## Limits
 
 - Only vector figures carry drawing order. Raster figures go through the weaker order-free and
-  paired passes, and dense or overlapping markers are lost.
+  paired passes, and dense or overlapping markers are lost. They are read only with `--raster`:
+  marker detection in images is tested on generated plots and on one published JPEG known in
+  advance, and no screen has yet found a paper through it. Without `--raster` a folder's image
+  files are not screened (the log says how many) and images inside PDFs are not read.
 - Generators, seeds and distributions outside the index are misses. So are values transformed
   other than by scale and offset (lognormal data on a log axis is fine) and smooth trends that are
   not polynomial.

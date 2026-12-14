@@ -23,7 +23,8 @@ source. Adapters live in `rngdetect/sources/` and are chosen by extension in `re
 - **Word tables** (`docx_tables.py`): `.docx` with python-docx, `.doc` converted first with
   LibreOffice (`soffice`). A merged cell is read once, at its first position.
 - **SVG** (`svg.py`): `<use>`, `<circle>`, `<rect>`, `<path>` in document order with transforms.
-- **Raster** (`raster.py`, PNG/JPG/TIFF/BMP/WebP, and the first frame of a GIF; images over 50
+- **Raster**: off by default; `rngdetect screen --raster` (or `screen_file(..., raster=True)`)
+  turns on image files and the images embedded in PDFs. (`raster.py`, PNG/JPG/TIFF/BMP/WebP, and the first frame of a GIF; images over 50
   megapixels are skipped and counted as `images_skipped.too_many_pixels`): blob detection with distance-transform splitting of
   touching markers, one family per size and colour; order-free and paired matching only;
   precision 0.5 px. Line-drawn 'x' and '+' markers, which break into arm fragments, are found
