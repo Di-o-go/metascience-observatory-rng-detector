@@ -20,9 +20,18 @@ from __future__ import annotations
 
 import os
 import signal
+import sys
 import time
 import traceback
 from pathlib import Path
+
+# macOS only: numpy's Accelerate BLAS loads Swift, and the Objective-C runtime then kills a child of
+# os.fork() (extract_isolated) that touches a class another thread was initialising ("objc ... fork()
+# was called ... Crashing instead"), so files were lost as crashes. The runtime reads this variable at
+# process start: setting it here reaches the run_units workers, which are started with spawn after this
+# import and are the processes that fork. No effect on Linux.
+if sys.platform == "darwin":
+    os.environ.setdefault("OBJC_DISABLE_INITIALIZE_FORK_SAFETY", "YES")
 
 from .. import config
 from .europepmc import CORPUS_MARGIN, _W, prepare_sequence, run_units

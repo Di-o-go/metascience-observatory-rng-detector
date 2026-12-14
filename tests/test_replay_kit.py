@@ -3,6 +3,7 @@
 import csv
 import shutil
 import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -89,7 +90,7 @@ def test_r_streams_replay_in_r(tmp_path):
         rows.append({"slug": name, "computed": {"blocks": [{}]}})
     kit = write_kit(paper, results, {"findings": rows})
     assert kit["r"]["exit"] == 0 and kit["r"]["reproduced"] == 60
-    py = subprocess.run(["python3", "replay.py"], cwd=paper / "forensic_review_rng/replay", capture_output=True, text=True)
+    py = subprocess.run([sys.executable, "replay.py"], cwd=paper / "forensic_review_rng/replay", capture_output=True, text=True)
     assert py.returncode == 0                     # nothing to replay in Python is not a failure
     with open(paper / "forensic_review_rng/replay/compare.csv") as f:   # written by replay.R
         rows = list(csv.DictReader(f))
