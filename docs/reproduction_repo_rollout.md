@@ -195,3 +195,29 @@ It recomputes the claim itself, without reading the repo's code, as the pilot's
 3. **The 5 Gemini pilot repos:** trim them to the length rules in Stage 5 (recommended), or
    rebuild them with the new prompt.
 4. **Pushing:** after your review of each batch (recommended), or all at the end.
+
+## Staged pipeline with a controlled follow-up search (added 2026-12-14, pilot)
+
+The single repo agent extended the screen's match by hand and with `rngdetect screen --deep`, which
+accepts a match at 10 excess bits per sequence and turns on sorted matching. Nothing counted what
+was tried, so the extra values in a repo's README were not controlled for chance. The staged
+pipeline moves that search and the scoring into scripts and gives each agent one job. It is a
+pilot: `prompts/reproduction_repo_agent.md` and `scripts/run_repo_agents.py` are unchanged.
+
+| Stage | What | Where |
+|---|---|---|
+| A | Recipe agent: transcription, the simplest recipe, `replay.py`, `checks.py`, `claims.csv`, `recipe.md`; checks the authors' own code and data | `prompts/repo_recipe_agent.md` |
+| | Follow-up search on the finding's own stream, from a fixed menu, with decoy seeds; only an `accepted` column may be counted | `scripts/extend_search.py`, `rngdetect/report/extend.py` |
+| B | Score: independent values, fitted constants, excess bits, whole-scan chance (`chance.json`) and the README section "Chance of a coincidental match" | `scripts/score_repo.py`, `rngdetect/report/chance.py` |
+| C | Write-up agent: README only, opening with "Recipe in plain words" and carrying "Counted and not counted" | `prompts/repo_writeup_agent.md` |
+| D | Overlay agent for PDF figure findings | `prompts/overlay_backfill_agent.md` |
+| E | Check agent that has not seen A or C: rewrites the recipe from the README's words alone | `prompts/repo_check_agent.md` |
+
+The driver is `scripts/redo_repos.py LIST --out RUN_DIR`. It builds each repo in
+`RUN_DIR/work/<paper>/`, never in the paper folder, and pushes nothing. `scripts/check_repo.py`
+applies the new checks only to a repo that has `claims.csv`.
+
+`claims.csv` tiers: `detector` (the screen's match and more cells on the same recipe), `extension`
+(accepted by the follow-up search), `derived`, `not_counted`. Only the first two are counted.
+Coarse values are also scored on row order when the published cells are monotone in the generated
+ones, since the tolerance formula undercounts them.

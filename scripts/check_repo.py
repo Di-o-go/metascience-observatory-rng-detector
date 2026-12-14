@@ -124,6 +124,34 @@ for R in repos:
     recipe = recipe_check.problems(R, run_code=RUN)
     check(not recipe, "Finding code is the complete program and runs as it stands" + (f": {recipe[0]}" if recipe else ""))
     check(words <= 2000, f"README length {words} words (target about 1,800, limit 3,000)", "BAD" if words > 3000 else "warn")
+    # Repos built in stages (scripts/redo_repos.py; Dan, 2026-12-14) carry claims.csv: what is counted, scored
+    # by scripts/score_repo.py. Repos without it are not held to these checks.
+    if (R / "claims.csv").exists():
+        from rngdetect.report import chance
+        try:
+            scored = chance.score(R)
+            why = ""
+        except Exception as e:
+            scored, why = None, str(e)
+        check(scored is not None, "claims.csv can be scored (scripts/score_repo.py)" + (f": {why}" if why else ""))
+        if scored:
+            stored = json.loads((R / "chance.json").read_text()) if (R / "chance.json").exists() else {}
+            check(stored.get("excess_bits") == scored["excess_bits"] and chance.section(scored).strip() in full,
+                  "chance.json and the README's 'Chance of a coincidental match' section equal the scorer's output "
+                  "(run scripts/score_repo.py REPO)")
+            plain = re.search(r"^## Recipe in plain words[^\n]*\n(.*?)(?=^## |\Z)", readme, re.S | re.M)
+            n_plain = len(plain.group(1).split()) if plain else 0
+            check(bool(plain) and 0 < n_plain <= 100 and "```" not in plain.group(1),
+                  f"README has '## Recipe in plain words': no code, at most about 80 words ({n_plain})")
+            top = readme[:readme.find("\n## ", readme.find("\n- "))] if "\n- " in readme else ""
+            n_ind = scored["independent_values"]
+            check(bool(re.search(rf"(?<![\d,.]){n_ind:,}(?![\d,])|(?<![\d,.]){n_ind}(?![\d,])", top)),
+                  f"the Summary states the number of independent values counted ({n_ind:,})")
+            check("## Counted and not counted" in readme, "README has '## Counted and not counted'")
+            seeds = len(re.findall(r"RandomState\(|\.seed\(|default_rng\(|set\.seed\(", (R / "replay.py").read_text())) if (R / "replay.py").exists() else 0
+            groups = sum(1 for g in scored["groups"] if g["tier"] in ("detector", "extension"))
+            check(seeds <= max(groups, 1), f"replay.py seeds a generator {seeds} times for {groups} counted groups "
+                  "(seed once and draw in order where the stream allows)", "warn")
     widest = max([l.count("|") - 1 for l in lines if l.startswith("|") and "rngdetect-kit" not in l] + [0])
     check(widest <= 12, f"widest markdown table {widest} columns (target about 10)", "warn")
     check(not (R / ".github").exists(), "no .github/")
@@ -154,7 +182,7 @@ for R in repos:
     logged = sorted({f for f in ever if f and logs.search(f)})
     check(not logged, "no run logs or run_meta files committed, now or earlier"
           + (f": {', '.join(logged[:4])}" if logged else ""))
-    local = subprocess.run(["git", "-C", str(R), "log", "--all", "-G", r"(/home/|/media/|/Users/|/mnt/|Dropbox/)",
+    local = subprocess.run(["git", "-C", str(R), "log", "--all", "-G", r"(^|[^A-Za-z0-9_.-])/(home|media|Users|mnt)/|Dropbox/",
                             "--name-only", "--format="], capture_output=True, text=True).stdout.split()
     local = sorted(set(local) - set(logged))
     check(not local, "no absolute local paths in committed files, now or earlier (write <repo>/... instead)"
