@@ -12,6 +12,20 @@ uncommitted edits, and a hash of its code). Bump it by hand:
 
 Two results with the same MAJOR.MINOR differ because of the papers, not the detector.
 
+## 0.5.0 — 2026-12-14
+
+- `rngdetect screen` finds a block of rounded values that does not start its column. The
+  correlation scan for coarse columns aligned only the leading values, at stream positions at or
+  after the column's first value; it now also aligns sliding windows (32 values, at most 24 per
+  column). Its evidence counts the windows tried, so a coarse hit on a column of 64 or more
+  values scores up to 4.6 bits lower than before.
+- Mixed-precision columns: a run of 20 or more cells with fewer decimals than the rest of the
+  column is also matched on its own at its own precision (`extra.block_precision` on the hit).
+  Before, the column's finest cells set a tolerance no rounded block could meet.
+- The CPU correlation scan uses FFTs (about 2 s per coarse column on the shortlist, was about 9 s).
+- Case: Source Data of 10.1038/s41586-026-10464-0, Fig. 2d, 10 degree column
+  (`tests/test_mid_column_blocks.py`). The corpus screens (fused GPU scan) are unchanged.
+
 ## 0.4.0 — 2026-12-13
 
 - Seed 1701 added to the default seed list (1,107 seeds). An index built from this release

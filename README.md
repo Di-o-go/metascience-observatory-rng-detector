@@ -342,6 +342,9 @@ and trend-plus-noise data; negatives). Its expected results are in
 - Rounded columns are checked only against the 32 most common seeds unless `--deep` is given, or
   the file type names its program (a `.dta` file is checked against Stata's generators at every
   seed).
+- A block of rounded values that starts part-way down a column is found from about 48 values
+  (more on columns longer than about 400 rows), and only by `rngdetect screen`: the corpus
+  screens align a rounded column's leading values only.
 - The order-free pass needs every value of a block, so a few lost markers defeat it.
 - Fixed offsets or other relations between columns of a spreadsheet are a different detector and
   are not implemented here.

@@ -22,6 +22,12 @@ MIN_BLOCK = 6         # minimum non-clipped points for an accepted block
 COARSE_FRACTION = 0.5 # below this fraction of usable fingerprint windows, use the correlation scan
 SCAN_PREFIX = 200     # correlation scan aligns on at most this many leading points
 SCAN_R_MIN = 0.95
+SCAN_WINDOW = 32      # points per sliding window of the correlation scan (blocks that start mid-column)
+SCAN_MAX_WINDOWS = 24 # sliding windows per sequence; their stride grows on longer columns
+RUN_MIN = 20          # shortest run of coarser values that is matched on its own (mixed-precision columns)
+RUN_MAX = 8           # such runs matched per sequence, longest first
+_FFT_CACHE_STREAMS = 1024   # stream sets up to this size keep their transform between sequences
+_FFT_CACHE: dict = {}
 
 
 @dataclass
@@ -33,6 +39,7 @@ class Block:
     fit: Fit
     excess_bits: float = 0.0  # evidence beyond the search size (see evidence.py)
     clipped: list[int] = field(default_factory=list)   # observed indices sitting on a clip bound
+    precision: float | None = None   # rounding scale the block was matched at, when coarser than the sequence's
 
     @property
     def n(self) -> int:
@@ -186,11 +193,61 @@ def _usable(seq: Sequence) -> bool:
     return len(seq.values) >= config.MIN_POINTS and seq.ordered and np.ptp(seq.values) > 0
 
 
+def coarse_runs(values: np.ndarray, precision: float) -> list[tuple[int, int, float]]:
+    """(start, end, precision) of runs of consecutive values written with fewer decimals than the
+    sequence as a whole, longest first.
+
+    A column that stacks measured values (three decimals) on generated ones (whole numbers) gets
+    the precision of its finest cells, and at that tolerance the rounded block can never fit. Each
+    such run of at least RUN_MIN values is matched on its own at its own precision. Only for
+    decimal precisions (0.5 * 10^-D, as tabular sources report); marker coordinates have none.
+    """
+    if not precision > 0:
+        return []
+    D = -math.log10(2 * precision)
+    if abs(D - round(D)) > 1e-6 or not 1 <= round(D) <= 10:
+        return []
+    D = int(round(D))
+    n = len(values)
+    dec = np.full(n, D, dtype=np.int64)
+    for d in range(D - 1, -1, -1):
+        dec[np.abs(np.round(values, d) - values) < 1e-9] = d
+    runs: dict[tuple[int, int], float] = {}
+    for d in sorted(set(dec.tolist())):
+        if d >= D:
+            break
+        ok = np.concatenate([[False], dec <= d, [False]])
+        edges = np.flatnonzero(ok[1:] != ok[:-1])
+        for p, q in zip(edges[::2], edges[1::2]):
+            if q - p >= RUN_MIN and q - p < n:
+                runs.setdefault((int(p), int(q)), 0.5 * 10.0 ** (-d))      # coarsest level first
+    out = sorted(((p, q, pr) for (p, q), pr in runs.items()), key=lambda t: t[0] - t[1])
+    return out[:RUN_MAX]
+
+
 def match_ordered(seq: Sequence, index: StreamIndex, restrict_streams: np.ndarray | None = None,
                   min_support: int | None = None, coarse_streams: np.ndarray | None = None,
                   backend=None) -> list[Block]:
     """Stage A + B. Coarse sequences (rounded values) also get a correlation scan over
-    `coarse_streams` (default: the shortlist seeds)."""
+    `coarse_streams` (default: the shortlist seeds). Runs of values coarser than the rest of the
+    sequence (see `coarse_runs`) are then matched on their own; their blocks come back in this
+    sequence's indices, with the evidence reduced for the choice of run."""
+    if not _usable(seq):
+        return []
+    blocks = _match_whole(seq, index, restrict_streams, min_support, coarse_streams, backend)
+    n = len(seq.values)
+    for p, q, prec in coarse_runs(seq.values, seq.precision):
+        sub = Sequence(seq.values[p:q], True, seq.provenance, prec, seq.role_hint)
+        for b in _match_whole(sub, index, restrict_streams, min_support, coarse_streams, backend):
+            excess = b.excess_bits - math.log2(n / (q - p))
+            if excess >= evidence.MARGIN_BITS:
+                blocks.append(Block(b.obs_start + p, b.obs_end + p, b.stream_id, b.offset - p, b.fit, excess,
+                                    [c + p for c in b.clipped], prec))
+    return _dedupe(blocks)
+
+
+def _match_whole(seq: Sequence, index: StreamIndex, restrict_streams: np.ndarray | None,
+                 min_support: int | None, coarse_streams: np.ndarray | None, backend) -> list[Block]:
     if not _usable(seq):
         return []
     values = seq.values
@@ -210,77 +267,143 @@ def match_ordered(seq: Sequence, index: StreamIndex, restrict_streams: np.ndarra
     return _dedupe(blocks)
 
 
+def scan_windows(n: int) -> list[tuple[int, int]]:
+    """(start, length) of the stretches the correlation scan aligns: the leading SCAN_PREFIX points,
+    then windows of SCAN_WINDOW points every half window (further apart on columns too long for
+    SCAN_MAX_WINDOWS of them). A block of at least one window plus one stride holds a whole window."""
+    out = [(0, min(n, SCAN_PREFIX))]
+    W = SCAN_WINDOW
+    if n >= 2 * W:
+        stride = max(W // 2, -(-(n - W) // (SCAN_MAX_WINDOWS - 1)))
+        starts = list(range(0, n - W + 1, stride))
+        if starts[-1] != n - W:
+            starts.append(n - W)
+        out.extend((p, W) for p in starts)
+    return out
+
+
+def _stream_transforms(index: StreamIndex, cid: np.ndarray, L: int):
+    """Streams with NaN draws set to 0, their single-precision real FFT, and the NaN mask (None
+    without NaNs). Single precision is enough to propose candidates; each is verified exactly."""
+    from scipy import fft as sfft
+    key = (index.path.as_posix(), L, cid.tobytes()) if len(cid) <= _FFT_CACHE_STREAMS else None
+    S = np.asarray(index.streams[cid, :L], dtype=np.float64)
+    nan = np.isnan(S)
+    has_nan = bool(nan.any())
+    Z = np.nan_to_num(S) if has_nan else S
+    FZ = _FFT_CACHE.get(key) if key is not None else None
+    if FZ is None:
+        FZ = sfft.rfft(Z.astype(np.float32), axis=1)
+        if key is not None:
+            _FFT_CACHE.clear()                  # one stream set at a time: ~60 MB for the shortlist
+            _FFT_CACHE[key] = FZ
+    return Z, FZ, (nan if has_nan else None)
+
+
+def _correlation_candidates(index: StreamIndex, stream_ids: np.ndarray, L: int,
+                            kernels: list[tuple[int, np.ndarray, np.ndarray]], chunk: int,
+                            rows: int = 64) -> list[tuple[float, int, int]]:
+    """(r, stream id, offset of obs index 0) where a kernel correlates with a stream window at
+    r >= SCAN_R_MIN. Each kernel is (start in the sequence, centred weighted values, 0/1 weights).
+    Sliding dot products come from one FFT per kernel: circular correlation of length L is exact
+    for the L - m + 1 windows that do not wrap. Streams are taken `rows` at a time so the work
+    arrays stay in the processor cache."""
+    from scipy import fft as sfft
+    cand: list[tuple[float, int, int]] = []
+    ids = np.asarray(stream_ids)
+    if len(ids) <= _FFT_CACHE_STREAMS:
+        chunk = max(chunk, len(ids))
+    r2 = SCAN_R_MIN * SCAN_R_MIN
+    prepared = []
+    for start, yc, w in kernels:
+        m = len(yc)
+        if L - m + 1 <= 0:
+            continue
+        uniform = bool(w.all())
+        Fy = np.conj(sfft.rfft(yc.astype(np.float32), n=L))
+        Fw = None if uniform else np.conj(sfft.rfft(w.astype(np.float32), n=L))
+        prepared.append((start, m, float(yc @ yc), float(w.sum()), Fy, Fw))
+    need_sq = any(k[5] is not None for k in prepared)
+    for c0 in range(0, len(ids), chunk):
+        cid = ids[c0:c0 + chunk]
+        Zc, FZc, nanc = _stream_transforms(index, cid, L)
+        for r0 in range(0, len(cid), rows):
+            Z, FZ = Zc[r0:r0 + rows], FZc[r0:r0 + rows]
+            nan = nanc[r0:r0 + rows] if nanc is not None and nanc[r0:r0 + rows].any() else None
+            zero = np.zeros((len(Z), 1))
+            c1 = np.concatenate([zero, np.cumsum(Z, axis=1)], axis=1)
+            c2 = np.concatenate([zero, np.cumsum(Z * Z, axis=1)], axis=1)
+            cn = np.concatenate([zero, np.cumsum(nan, axis=1)], axis=1) if nan is not None else None
+            FZ2 = sfft.rfft((Z * Z).astype(np.float32), axis=1) if need_sq else None
+            Fn = sfft.rfft(nan.astype(np.float32), axis=1) if need_sq and nan is not None else None
+            for start, m, vy, nw, Fy, Fw in prepared:
+                K = L - m + 1
+                dots = sfft.irfft(FZ * Fy, n=L, axis=1)[:, :K].astype(np.float64)
+                if Fw is None:
+                    s1 = c1[:, m:m + K] - c1[:, :K]
+                    s2 = c2[:, m:m + K] - c2[:, :K]
+                    bad = (cn[:, m:m + K] - cn[:, :K]) > 0 if cn is not None else None
+                else:                           # points on a clip bound carry no weight
+                    s1 = sfft.irfft(FZ * Fw, n=L, axis=1)[:, :K].astype(np.float64)
+                    s2 = sfft.irfft(FZ2 * Fw, n=L, axis=1)[:, :K].astype(np.float64)
+                    bad = sfft.irfft(Fn * Fw, n=L, axis=1)[:, :K] > 0.5 if Fn is not None else None
+                vx = s2 - s1 * s1 / nw
+                hit = (vx > 0) & (dots * dots >= (r2 * vy) * vx)
+                if bad is not None:
+                    hit &= ~bad                 # a window holding a NaN draw is never a candidate
+                for rr, cc in zip(*np.nonzero(hit)):
+                    r = abs(float(dots[rr, cc])) / math.sqrt(float(vx[rr, cc]) * vy)
+                    cand.append((r, int(cid[r0 + rr]), int(cc) - start))
+    return cand
+
+
 def scan_correlation(seq: Sequence, index: StreamIndex, stream_ids: np.ndarray, chunk: int = 256,
                      backend=None) -> list[Block]:
-    """Correlate the leading points with every offset of each stream (whole-sequence alignment).
+    """Correlate stretches of the sequence with every offset of each stream.
 
     Works for coarse values where 4-point fingerprints are meaningless: a 30-value column at two
-    decimals still correlates at r ~ 0.999 with its true stream window and ~0 elsewhere.
+    decimals still correlates at r ~ 0.999 with its true stream window and ~0 elsewhere. The
+    stretches are the leading points (a column that is one stream from its first value) and
+    sliding windows (`scan_windows`), which find a block that starts further down the column,
+    e.g. generated rows stacked under measured ones.
     """
     if not _usable(seq):
         return []
     values = seq.values
+    n = len(values)
     keep = ~clip_mask(values)
-    m = min(len(values), SCAN_PREFIX)
-    y = values[:m].copy()
-    w = keep[:m].astype(np.float64)
-    if w.sum() < config.MIN_POINTS:
-        return []
-    ym = (y * w).sum() / w.sum()
-    yc = (y - ym) * w
-    vy = float(yc @ yc)
-    if vy <= 0:
-        return []
     L = index.raw_length
-    K = L - m + 1
-    if K <= 0:
+    kernels: list[tuple[int, np.ndarray, np.ndarray]] = []
+    for start, m in scan_windows(n):
+        y = values[start:start + m]
+        w = keep[start:start + m].astype(np.float64)
+        if w.sum() < config.MIN_POINTS or m > L:
+            continue
+        yc = (y - (y * w).sum() / w.sum()) * w
+        if float(yc @ yc) > 0:
+            kernels.append((start, yc, w))
+    if not kernels:
         return []
-    search = search_bits(len(stream_ids), L, 1)
+    search = search_bits(len(stream_ids), L, len(kernels))
     # No block of this sequence can carry more evidence than a perfect fit of every point with the
     # largest spread a subset can have (sd <= range / 2). If that cannot beat the search, skip the scan.
     half = float(np.ptp(values)) / 2
     p_min = min(1.0, 2.0 * tolerance(seq.precision, 2 * half) / (half * math.sqrt(2 * math.pi)))
     if p_min > 0 and (len(values) - 2) * -math.log2(p_min) - search < evidence.MARGIN_BITS:
         return []
-    nw = w.sum()
     cand: list[tuple[float, int, int]] = []
     if backend is not None:
-        cand = backend.correlation_candidates(np.asarray(stream_ids), L, yc, w, SCAN_R_MIN, MAX_CANDIDATES)
-        stream_ids = np.empty(0, dtype=np.int64)          # skip the CPU loop below
-    for c0 in range(0, len(stream_ids), chunk):
-        cid = np.asarray(stream_ids[c0:c0 + chunk])
-        S = np.asarray(index.streams[cid])
-        dots = np.zeros((len(cid), K))
-        if w.all():
-            # window sums from prefix sums; only the dot product needs the loop. NaN draws count as 0
-            # here so they do not spread down the stream; `dots` is still NaN for the windows that
-            # hold one, so those windows are never candidates.
-            Z = np.nan_to_num(S)
-            c1 = np.concatenate([np.zeros((len(cid), 1)), np.cumsum(Z, axis=1)], axis=1)
-            c2 = np.concatenate([np.zeros((len(cid), 1)), np.cumsum(Z * Z, axis=1)], axis=1)
-            s1 = c1[:, m:m + K] - c1[:, :K]
-            s2 = c2[:, m:m + K] - c2[:, :K]
-            for j in range(m):
-                dots += yc[j] * S[:, j:j + K]
-        else:
-            s1 = np.zeros((len(cid), K))
-            s2 = np.zeros((len(cid), K))
-            for j in range(m):
-                if w[j] == 0:
-                    continue
-                col = S[:, j:j + K]
-                dots += yc[j] * col
-                s1 += col
-                s2 += col * col
-        vx = s2 - s1 * s1 / nw
-        with np.errstate(divide="ignore", invalid="ignore"):
-            r = np.abs(dots) / np.sqrt(vx * vy)
-        rows, cols = np.nonzero(r >= SCAN_R_MIN)
-        for rr, cc in zip(rows, cols):
-            cand.append((float(r[rr, cc]), int(cid[rr]), int(cc)))
-    cand.sort(reverse=True)
+        for start, yc, w in kernels:
+            cand.extend((r, sid, pos - start) for r, sid, pos in
+                        backend.correlation_candidates(np.asarray(stream_ids), L, yc, w, SCAN_R_MIN, MAX_CANDIDATES))
+    else:
+        cand = _correlation_candidates(index, stream_ids, L, kernels, chunk)
+    best: dict[tuple[int, int], float] = {}
+    for r, sid, off in cand:                    # one alignment is often seen by several windows
+        if r > best.get((sid, off), 0.0):
+            best[(sid, off)] = r
     blocks: list[Block] = []
-    for _, sid, off in cand[:MAX_CANDIDATES]:
+    for (sid, off), _ in sorted(best.items(), key=lambda kv: -kv[1])[:MAX_CANDIDATES]:
         blocks.extend(verify_candidate(values, seq.precision, index.stream(sid), off, sid, search))
     return _dedupe(blocks)
 

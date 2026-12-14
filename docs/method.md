@@ -27,8 +27,14 @@ How `rngdetect` matches values to generator streams, how it decides a match is r
    refines each block with its full fit in both directions. A mixture program (300 N(c,3),
    then 80 N(c,6), then uniform outliers) comes back as consecutive blocks on one continuing
    stream. Clipped values are set aside and re-admitted. Coarse values (for example a column
-   rounded to two decimals) cannot be fingerprinted, so they get a whole-sequence correlation
-   scan over the shortlist seeds instead.
+   rounded to two decimals) cannot be fingerprinted, so they get a correlation scan over the
+   shortlist seeds instead. The scan aligns the column's leading 200 or fewer values, and
+   windows of 32 values every 16 rows (at most 24 windows, further apart on longer columns), so
+   a generated block of about 48 or more rounded values is found wherever it starts in the
+   column. A column takes the precision of its finest cells; a run of 20 or more cells written
+   with fewer decimals (whole numbers under three-decimal values) is also matched on its own, at
+   its own precision, and its hits carry `extra.block_precision`. Both apply to
+   `rngdetect screen`; the corpus screens' fused GPU scan still aligns leading values only.
 5. **Stage C** is order-free: sorted observed clusters against sorted stream windows, screened
    by standardised skewness and kurtosis. It catches shuffled or sorted data, and is the only
    stage for raster images.

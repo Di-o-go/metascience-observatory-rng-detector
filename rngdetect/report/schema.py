@@ -73,6 +73,8 @@ def hit_from_block(seq: Sequence, b: Block, index: StreamIndex) -> Hit:
     t = tier("ordered", b.n_fit, b.excess_bits, seq.role_hint, p.source_kind)
     role = seq.role_hint
     extra = {"clipped_indices": b.clipped, "stream_offset_of_obs0": b.offset}
+    if b.precision is not None:              # a coarser run of a mixed-precision column (ordered.coarse_runs)
+        extra["block_precision"] = b.precision
     other = (p.extra or {}).get("other_axis")
     if (role != "jitter" and other is not None and p.source_kind in FIGURE_KINDS and len(other) >= b.obs_end
             and block_is_jitter(spec.name, seq.values[idx], np.asarray(other)[idx])):
