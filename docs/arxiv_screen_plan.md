@@ -50,7 +50,7 @@ sources/tex_plots.py) and its 1% pilot has run. Stages B and C are not built.
   An RNG match there is expected, not a finding. A lead is a match in data the paper presents as
   **measured** (an experiment, an observation, a survey, a clinical or field sample). Triage (§6) has to
   make that call for every hit, and the per-paper text is available in the TeX to do it.
-- **We have the authors' original files, not only the typeset paper.** Tables come as TeX with the
+- **I have the authors' original files, not only the typeset paper.** Tables come as TeX with the
   printed digits; figures come as the PDF, EPS or PNG the author made, before the journal or arXiv
   touched them; and some papers ship the data file a plot was drawn from.
 - **Other generators.** arXiv authors mostly use NumPy, PyTorch, C/C++, Julia, Fortran, Mathematica and
@@ -206,7 +206,7 @@ the evidence margin a little.
   thread per worker, and `rngdetect-mem-watchdog` running. Output goes to
   `/media/dan/24tb/rngdetect_runs/arxiv_*` (4.8 TB free there; the NVMe has only 130 GB, so no temp
   files there beyond one unit's).
-- Machine: 20 cores, 62 GB RAM, one RTX 5090. Nothing else of ours is running now.
+- Machine: 20 cores, 62 GB RAM, one RTX 5090. Nothing else of mine is running now.
 
 **Export:** a new webapp project folder `rng_arxiv_screen` under `forensic_metascience_papers`, papers
 keyed by the arXiv DOI (`10.48550/arXiv.<id>`). The paper PDF is fetched from GCS for exported papers

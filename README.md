@@ -14,7 +14,7 @@ paper's text, and checks them against precomputed streams of 18 generators (NumP
 
 A hit shows where the values came from. It does not show intent: simulated data is often
 disclosed, and a plot's jitter is usually seeded. Whether a paper presents generated values as
-measured ones is for a person to judge. We recommend asking an AI agent to review the outputs and
+measured ones is for a person to judge. I recommend asking an AI agent to review the outputs and
 let you know if any are problematic undisclosed usage: this repository's agents do that and build a
 reproduction repo for each finding (see
 [AI screening and reproduction repos](#ai-screening-and-reproduction-repos)).

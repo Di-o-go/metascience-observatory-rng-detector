@@ -35,7 +35,7 @@ and hits stay on disk.
   memory guard), used by phases 1 and 2 and the archive screen.
 - `scripts/fetch_pmc_pdfs.py`: fetches a PDF from the public `pmc-oa-opendata` bucket over HTTPS and
   checks its MD5.
-- The image-analysis mirror (`/media/dan/24tb/corpora/pmc_oa`, read-only for us) already has every
+- The image-analysis mirror (`/media/dan/24tb/corpora/pmc_oa`, read-only for me) already has every
   article's `metadata.json`, which holds `pdf_url` with its MD5 and the `is_historical_ocr` flag. So the
   article list needs no network. It also holds the article figures as image files.
 

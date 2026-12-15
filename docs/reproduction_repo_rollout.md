@@ -34,7 +34,7 @@ get a short triage note instead. So the
 first job is a triage decision for every folder; the expected number of repos is roughly
 **100–130**, not 182.
 
-**What we have:**
+**What I have:**
 - the agent prompt (`prompts/reproduction_repo_agent.md`), with the pilot fixes;
 - the kits;
 - the pilot's checker, now `scripts/check_repo.py`; its independent-check script is still scratch;
