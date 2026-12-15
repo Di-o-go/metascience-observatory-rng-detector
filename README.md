@@ -10,6 +10,11 @@ from a call such as `np.random.seed(42); np.random.normal(...)`, but there was n
 the numbers were presented as a measurement in the paper without disclosure that they were
 simulated.
 
+**[Before using the detector, please read this article on how false positive control works. Talk
+with your AI agent to set the threshold so the chance of a statistical false positive is very low
+across the entire corpus of works you plan to scan. The article also explains what the "borderline
+disclosure issue" classification means.](https://metascienceobservatory.org/docs/rng-false-positive-control)**
+
 It reads PDF and SVG figures, images, spreadsheets, statistics-package files and the tables in a
 paper's text, and checks them against precomputed streams of 18 generators (NumPy, Python
 `random`, R, MATLAB, Stata, SPSS, Excel VBA and the Excel Analysis ToolPak) at 1,105 seeds.
