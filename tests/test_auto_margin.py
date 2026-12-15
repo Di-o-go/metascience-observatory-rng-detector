@@ -70,3 +70,12 @@ def test_screen_paths_auto(small_index_dir, tmp_path):
     assert any(l.startswith("auto margin:") for l in logs)
     from rngdetect.match import evidence
     assert evidence.MARGIN_BITS == 10.0       # the process margin is left as it was
+
+
+def test_load_results_skips_margin_summary(tmp_path):
+    """margin.json sits beside the per-file results of an auto-margin run and is not one of them."""
+    from rngdetect.report.summary import load_results
+    (tmp_path / "a.csv.1234.json").write_text(json.dumps({"file": "a.csv", "hits": []}))
+    (tmp_path / "margin.json").write_text(json.dumps({"mode": "auto", "bits": 24.5}))
+    (tmp_path / "broken.json").write_text("{")
+    assert [r["file"] for r in load_results(tmp_path)] == ["a.csv"]

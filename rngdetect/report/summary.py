@@ -12,9 +12,11 @@ def load_results(run_dir: Path) -> list[dict]:
     out = []
     for p in sorted(Path(run_dir).glob("*.json")):
         try:
-            out.append(json.loads(p.read_text()))
+            r = json.loads(p.read_text())
         except Exception:
             continue
+        if isinstance(r, dict) and "file" in r:      # margin.json (--margin-bits auto) is not a result
+            out.append(r)
     return out
 
 

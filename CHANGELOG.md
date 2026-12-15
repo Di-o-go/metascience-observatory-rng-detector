@@ -12,6 +12,12 @@ uncommitted edits, and a hash of its code). Bump it by hand:
 
 Two results with the same MAJOR.MINOR differ because of the papers, not the detector.
 
+## 0.6.1 — 2026-12-14
+
+- `rngdetect export-workbench` (and `summary`) no longer fail on a run made with
+  `--margin-bits auto`: the run folder's `margin.json` was read as a per-file result. Results are
+  unchanged.
+
 ## 0.6.0 — 2026-12-14
 
 - Raster figures are off by default in `rngdetect screen` and `rngdetect extract`: image files
