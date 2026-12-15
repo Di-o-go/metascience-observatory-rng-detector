@@ -161,22 +161,6 @@ RNG_AUTODRAFT=0 python scripts/run_repo_agents.py papers/my_project --once --no-
 Details: [docs/review_and_export.md](docs/review_and_export.md#reproduction-repositories) and the
 driver's docstring (`python scripts/run_repo_agents.py --help`).
 
-### Example of a borderline case
-
-Here's an example:
-
-![Table 10 of the paper, "Simulated dataset based on SARIMA model analysis", with the "Actual Admissions" column highlighted](docs/images/borderline2.png)
-
-Here the highlighted column matches rounded output from NumPy's RNG with a seed of 42. Some of the
-other columns matched RNG output as well. In the figure caption they say "simulated dataset" ...
-but what does that mean? I didn't spend a lot of time studying the paper, but it seems they don't
-explain what "simulated" means in the context of this table. When I talked to Claude Opus 5.5
-about this it argued the paper is misleading because "simulation" is supposed to be based on the
-SARIMA model, and this implies they used sophisticated modeling techniques not an RNG.
-Additionally, Claude didn't like the column header "Actual Admissions" which suggests actual data.
-I'm not a subject matter expert and it's hard for me to judge the severity of this case. A
-charitable reading is that the authors were just really sloppy in explaining what this table is.
-
 ## Install
 
 Python 3.10 or later.
