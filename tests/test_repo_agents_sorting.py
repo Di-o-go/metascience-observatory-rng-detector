@@ -102,3 +102,55 @@ def test_gate_wants_one_verdict_line(tmp_path, text, ok):
     d = paper(tmp_path, "p", text)
     out = gate(d)
     assert ("RESULT: PASS" in out) == ok, out
+
+
+def _stub(D, monkeypatch, gate_ok=True, build_repo=False):
+    """Run run_triage/run_repo with no agent, no subprocess and no files outside tmp_path."""
+    import argparse
+    drafted, order = [], []
+
+    def agent(prompt, add_dirs, *a, **k):
+        if build_repo:                                   # the repo agent's work: a repo, decision "repo"
+            d = add_dirs[0]
+            (d / "Repo-x" / ".git").mkdir(parents=True)
+            (d / "rng_triage.md").write_text(note("finding", "repo"))
+        return 0, 1.0
+    monkeypatch.setattr(D, "agent", agent)
+    monkeypatch.setattr(D, "gate", lambda d, run: (gate_ok, "RESULT: PASS" if gate_ok else "BAD"))
+    monkeypatch.setattr(D, "rollout", lambda row: None)
+    monkeypatch.setattr(D, "prompt_body", lambda name: D.SKIP_EXISTING + " {FOLDERS} {PAPER_FOLDER}")
+    monkeypatch.setattr(D.subprocess, "run", lambda *a, **k: None)
+    monkeypatch.setattr(D, "push", lambda d: order.append("push"))
+    monkeypatch.setattr(D, "autodraft", lambda screen, d: (drafted.append(d.name), order.append("draft")))
+    st = D.State(D.OUT / "state.json")
+    return argparse.Namespace(ai_name="x", model="m", backend="claude", push=True), st, drafted, order
+
+
+def test_the_draft_waits_for_the_repo_run(D, tmp_path, monkeypatch):
+    """Dan, 2026-12-14: the email draft starts after the repo agent's run, not after triage."""
+    s = tmp_path / "s"
+    a, st, drafted, order = _stub(D, monkeypatch, build_repo=True)
+    a.screen = s
+    d = paper(s, "p", note("finding", "pending"))
+    assert D.repo_pending(d)
+    D.run_triage([d], a, st)
+    assert drafted == []                                 # a repo run is still to come
+    D.run_repo(d, a, st)
+    assert drafted == ["p"] and order == ["push", "draft"]
+
+
+def test_no_draft_when_the_repo_run_fails_the_gate(D, tmp_path, monkeypatch):
+    s = tmp_path / "s"
+    a, st, drafted, _ = _stub(D, monkeypatch, gate_ok=False, build_repo=True)
+    a.screen = s
+    D.run_repo(paper(s, "p", note("finding", "pending")), a, st)
+    assert drafted == []
+
+
+def test_triage_drafts_a_finding_that_gets_no_repo_run(D, tmp_path, monkeypatch):
+    s = tmp_path / "s"
+    a, st, drafted, _ = _stub(D, monkeypatch)
+    a.screen = s
+    D.run_triage([paper(s, "note", note("finding", "not reproducible")),
+                  paper(s, "innocent", note("disclosed_use", "note only"))], a, st)
+    assert drafted == ["note"]

@@ -152,7 +152,9 @@ RNG_AUTODRAFT=0 python scripts/run_repo_agents.py papers/my_project --once --no-
 - **Re-review:** `--rereview LIST` (folder names, one per line) has the triage agent decide those
   papers again; the old notes are kept in `runs/repo_agents/rereview/`.
 - **Email drafts:** with the toolkit installed, the driver also starts a draft email for each new
-  repo (the toolkit's `draft_batch`; nothing is sent). `RNG_AUTODRAFT=0` turns this off.
+  repo (the toolkit's `draft_batch`; nothing is sent). The draft starts after the repo has passed
+  the QA gate, so it covers what the repo agent found beyond the screen's hit; a repo that fails
+  the gate gets no draft. `RNG_AUTODRAFT=0` turns this off.
 - The verdicts are the AI's. Check `rng_triage.md` and the repo's README before you act on a
   finding: read the paper's methods and any code it links to.
 

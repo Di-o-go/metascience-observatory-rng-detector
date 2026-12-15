@@ -20,7 +20,8 @@ Every pass:
    headless agent running `prompts/reproduction_repo_agent.md` with PUSH = no. The agent
    re-triages, and then builds the repo or writes a note. For points plotted in a PDF figure it
    also draws an overlay image per figure (which points are reproduced) and shows them in the
-   README. `check_repo.py` (with the replays) must pass. A failed paper is retried once, with the gate's output added to the prompt. A second
+   README. `check_repo.py` (with the replays) must pass; the email draft (`autodraft`) starts
+   only then, from the finished README. A failed paper is retried once, with the gate's output added to the prompt. A second
    failure is left for a person (runs/repo_agents/human_queue.txt).
    The sorting rule is applied after every triage, repo run and re-review, in both directions:
    a folder moves to the group its note now names, or back to the top level.
@@ -166,6 +167,11 @@ def is_finding(d: Path) -> bool:
 
 def has_repo(d: Path) -> bool:
     return any(d.glob("*/.git"))
+
+
+def repo_pending(d: Path) -> bool:
+    """The repo agent still has to run on this folder (the rule `one_pass` queues by)."""
+    return triage_info(d)[1] == "pending" and not has_repo(d) and is_finding(d)
 
 
 def settled(d: Path) -> bool:
@@ -461,11 +467,15 @@ def push(d: Path) -> str:
 
 
 def autodraft(screen: Path, d: Path) -> None:
-    """A paper the triage leaves at the top level (verdict finding or borderline):
-    draft the journal email with Sonnet, in the background, through the
-    toolkit's `draft_batch` (the review page's "Draft email" job; nothing is
-    sent). `--new-only`: a paper is drafted once. RNG_AUTODRAFT=0 turns it
-    off (Dan, 2026-11-20)."""
+    """A paper left at the top level (verdict finding or borderline): draft the
+    journal email with Sonnet, in the background, through the toolkit's
+    `draft_batch` (the review page's "Draft email" job; nothing is sent).
+    It starts after the repo agent's run has passed the gate and been pushed
+    (Dan, 2026-12-14), so the email and the website card text include what
+    that agent found beyond the screen's hit; a paper that gets no repo run
+    is drafted after triage. A repo run that fails the gate starts no draft.
+    `--new-only`: a paper is drafted once. RNG_AUTODRAFT=0 turns it off
+    (Dan, 2026-11-20)."""
     if os.environ.get("RNG_AUTODRAFT", "1") == "0":
         return
     logf = OUT / "logs" / f"autodraft_{d.name}.log"
@@ -534,7 +544,7 @@ def run_triage(batch: list[Path], a, st: State, rereview: bool = False) -> None:
                 fh.write(f"{d}\ttriage note fails the gate; folder not sorted\n")
             continue
         d = sort_folder(a.screen, d)
-        if is_finding(d):
+        if is_finding(d) and not repo_pending(d):      # otherwise the draft waits for the repo (run_repo)
             autodraft(a.screen, d)
 
 
@@ -575,6 +585,8 @@ def run_repo(d: Path, a, st: State, rereview: bool = False) -> None:
         d = sort_folder(a.screen, d)
     if ok and has_repo(d) and a.push:
         push(d)
+    if ok and is_finding(d):          # after the repo and its push: the draft reads the README and links the repo
+        autodraft(a.screen, d)
     if not ok and attempt >= 2:
         with LOCK, open(OUT / "human_queue.txt", "a") as fh:
             fh.write(f"{d}\tgate failed twice\n")
