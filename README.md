@@ -5,8 +5,10 @@
 *[To support further development of this code and future work on auditing the scientific literature at scale using custom tools, please considering donating.](https://metascienceobservatory.org/#donate)*
 
 `rngdetect` screens figures, tables and data files for values that are, point for point, the
-output of a seeded random-number generator. A hit means the numbers came from a call such as
-`np.random.seed(42); np.random.normal(...)` and not from a measurement.
+output of a seeded random-number generator. After AI screening, a "finding" means the numbers came
+from a call such as `np.random.seed(42); np.random.normal(...)`, but there was no innocent use and
+the numbers were presented as a measurement in the paper without disclosure that they were
+simulated.
 
 It reads PDF and SVG figures, images, spreadsheets, statistics-package files and the tables in a
 paper's text, and checks them against precomputed streams of 18 generators (NumPy, Python
