@@ -62,6 +62,27 @@ Paper folders:
      make clear, or a case you genuinely can't call either way. Random imputation of missing
      values whose imputed cells are not marked in the table, with only a general mention in the
      Methods, is `borderline`, not `disclosed_use`: say so in the note.
+
+     **Disclosure issue.** `borderline` also covers a paper whose own words give a reader real
+     reason to think the matched values may not be measured: the matched figure is captioned
+     "expected", "illustrative" or "simulated", or a general statement about simulation could
+     reasonably cover it. Start the Reason line with "Disclosure issue:".
+
+     **Not borderline; these are `finding`** (Dan, 2026-12-16):
+     - **Values offered as the data.** Generated values supplied as per-sample data: raw data,
+       Source Data, per-subject or per-replicate values, a supplementary data file, or the data
+       named in the data availability statement. This holds even when they look drawn to
+       reproduce summary statistics the paper reports.
+     - **Dots presented as results.** Dots in a figure presented as per-run, per-fold or
+       per-sample results: box, violin or raincloud points, or true-vs-predicted scatters. Treat
+       them as an illustration only if the paper says so for that figure.
+     - **A stray word elsewhere.** A single word elsewhere in the paper ("simulated",
+       "illustrative", "hypothetically") does not outweigh Methods, captions or a data statement
+       that present the values as measured. A disclosure must clearly apply to the matched values.
+
+     **Supporting check.** Where the matched values are a dataset, check one or two of the
+     paper's reported statistics against it (N, a mean or SD, Cronbach's alpha). Give the result
+     in the note: values that cannot reproduce the paper's own tables strengthen a finding.
    - `finding`: presented as measured data or reported results (patients, samples, experiments,
      survey answers, measurements, model outputs reported as findings), with no disclosure that
      they were generated.
