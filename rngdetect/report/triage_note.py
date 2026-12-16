@@ -23,16 +23,26 @@ VERDICTS = {
     "borderline": "unclear or weakly disclosed: random algorithm inputs the paper does not explain, or "
                   "imputed values the table does not mark",
     "disclosed_use": "the paper states, or makes evident, that the values are simulated, synthetic or random",
+    "not_data": "generated values that are identifiers or bookkeeping, not measurements: random patient "
+                "or sample IDs, sample codes, randomised labels, shuffled order keys",
     "other_innocent": "innocent for another reason",
     "plot_jitter": "random spread of dots in a plot, or a jitter column",
     "graphic_element": "layout positions, legends, schematics, icons, demonstration figures",
-    "loose_fit": "a chance match: a short series, near-constant, mostly-zero, ID or small-integer columns",
+    "below_threshold": "the chance of a match this strong arising by coincidence anywhere in the whole scan "
+                       "is above the cut (1 in 10,000, about 44 bits); set from the computed chance figure, "
+                       "never by a triage agent",
+    # Before 2026-12-16: an agent's own judgement that a match was a chance fit. Still read in old
+    # notes; no prompt offers it now (Dan: statistical strength is the chance figure's job).
+    "loose_fit": "(old) a chance match judged by the triage agent",
 }
+#: The verdicts a triage agent may choose (`below_threshold` comes from the chance figure).
+AGENT_VERDICTS = tuple(v for v in VERDICTS if v not in ("below_threshold", "loose_fit"))
 FINDINGS = ("finding", "borderline")
 INNOCENT_GROUP = "likely_innocent"
 ARTEFACT_GROUP = "screen_artefacts"
 _GROUP = {"finding": "", "borderline": "", "disclosed_use": INNOCENT_GROUP, "other_innocent": INNOCENT_GROUP,
-          "plot_jitter": ARTEFACT_GROUP, "graphic_element": ARTEFACT_GROUP, "loose_fit": ARTEFACT_GROUP}
+          "not_data": INNOCENT_GROUP, "plot_jitter": ARTEFACT_GROUP, "graphic_element": ARTEFACT_GROUP,
+          "below_threshold": ARTEFACT_GROUP, "loose_fit": ARTEFACT_GROUP}
 DECISIONS = ("repo", "note only", "not reproducible", "pending")
 
 VERDICT_RE = re.compile(r"^[-*\s]*\**Verdict:?\**:?\s*`?(" + "|".join(VERDICTS) + r")\b", re.M | re.I)

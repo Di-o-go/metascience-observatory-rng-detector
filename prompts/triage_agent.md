@@ -35,8 +35,14 @@ Paper folders:
      column in source data.
    - `graphic_element`: network layout positions, legends, colour bars, schematics, concept
      diagrams, icons, violin-plot outlines, markers over photographs, demonstration figures.
-   - `loose_fit`: a chance match: a short series, a loose tolerance, near-constant values, a
-     mostly-zero count column, row numbers, ID columns or small-integer columns.
+
+   Statistical strength is not yours to judge. The screen's false-positive control has already
+   decided that the match is too strong to be a coincidence; do not call a match a chance fit
+   because the series is short, the tolerance looks loose, or the replay kit reproduces few values
+   (for dots read from a PDF figure the kit usually reproduces none, because positions are only
+   accurate to a fraction of a pixel). If you think the screen matched something that is not a
+   random sequence at all (row numbers, a constant, sorted or evenly spaced column), say so in the
+   note under "Screen problem" and give your verdict for the values as they are.
 
    Not a problem, because generating the values was legitimate:
    - `disclosed_use`: generated values that the paper discloses, or that are evident from it.
@@ -45,8 +51,10 @@ Paper folders:
      - random parameters or initial weights;
      - a worked or illustrative example;
      - randomised designs, such as random layer thicknesses or randomized metamaterials;
-     - anonymised or randomised IDs;
      - a demonstration dataset.
+   - `not_data`: generated values that are identifiers or bookkeeping, not measurements: random
+     patient or sample IDs, sample codes, randomised labels, shuffled order keys. Generating these
+     is legitimate even when the paper does not say how they were made.
    - `other_innocent`: innocent for a reason that fits none of the above. Say what it is.
 
    For a person to look at:
@@ -57,8 +65,9 @@ Paper folders:
    - `finding`: presented as measured data or reported results (patients, samples, experiments,
      survey answers, measurements, model outputs reported as findings), with no disclosure that
      they were generated.
-3. Ask whether the matched values are really data at all. Row numbers, IDs, a constant or sorted
-   column, or a tiny integer column are `loose_fit`, whatever the column is presented as.
+3. Ask whether the matched values are really data at all. Random IDs, sample codes and other
+   bookkeeping values are `not_data`, whatever the column is called. Row numbers, a constant, or a
+   sorted or evenly spaced column cannot be a random sequence: report it as a screen problem (step 2).
 4. **Figure findings** (the context has a "Figure findings" section). Open both pictures it names
    with the Read tool: `triage_fig_<n>.png` (the matched region boxed in red) and
    `triage_page_<n>.png`. Then decide which of these it is:
@@ -85,7 +94,7 @@ Paper folders:
    ```
    # Triage: <paper title>
 
-   Verdict: <finding | borderline | disclosed_use | other_innocent | plot_jitter | graphic_element | loose_fit>
+   Verdict: <finding | borderline | disclosed_use | not_data | other_innocent | plot_jitter | graphic_element>
    Decision: <pending (for finding and borderline) or note only (for every other verdict)>
 
    - **What matched:** <one or two lines: which table or sheet and columns, how many values, generator and seed>

@@ -59,8 +59,8 @@ first job is a triage decision for every folder; the expected number of repos is
      (no reproduction repo yet)" in the README; Stage 5 turns them into links.
 2. **`scripts/check_repo.py PAPER_FOLDER [--no-run]`**, the QA gate, promoted from the pilot's
    `review_repo.py`. It prints `RESULT: PASS` and exits 0 only when all of these hold:
-   - **Triage note:** `rng_triage.md` exists and states `Verdict: finding / borderline / disclosed_use / other_innocent /
-     plot_jitter / graphic_element / loose_fit` and `Decision: repo /
+   - **Triage note:** `rng_triage.md` exists and states `Verdict: finding / borderline / disclosed_use / not_data / other_innocent /
+     plot_jitter / graphic_element / below_threshold` (old notes: `loose_fit`) and `Decision: repo /
      note only / not reproducible / pending`; at most one repo, and one exists exactly when the
      decision is `repo` (`pending` allows either).
    - **Repo name:** `<Journal>-<year>-PMC<id>-<paper folder>-<up to 5 words>`, at most 100

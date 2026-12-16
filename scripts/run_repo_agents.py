@@ -12,8 +12,9 @@ Every pass:
 2. **Sorting.** The note's `Verdict:` line is the paper's whole classification, and its folder
    follows from it (`rngdetect/report/triage_note.py`):
    - `finding`, `borderline`: stays at the top level of SCREEN_DIR.
-   - `disclosed_use`, `other_innocent`: `SCREEN_DIR/likely_innocent/<folder>`.
-   - `plot_jitter`, `graphic_element`, `loose_fit`: `SCREEN_DIR/screen_artefacts/<folder>`.
+   - `disclosed_use`, `not_data`, `other_innocent`: `SCREEN_DIR/likely_innocent/<folder>`.
+   - `plot_jitter`, `graphic_element`, `below_threshold` (and the old `loose_fit`):
+     `SCREEN_DIR/screen_artefacts/<folder>`.
    The exporter finds grouped folders (workbench.find_paper_dir). Every move is appended to
    runs/repo_agents/moves.tsv. Grouped folders never get a repo.
 3. **Repos.** Top-level folders (finding or borderline) whose decision is `pending` and that have no repo get a

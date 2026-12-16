@@ -47,7 +47,8 @@ def test_parse_reads_the_verdict_and_decision_lines():
 
 @pytest.mark.parametrize("verdict, where", [
     ("finding", ""), ("borderline", ""), ("disclosed_use", "likely_innocent"), ("other_innocent", "likely_innocent"),
-    ("plot_jitter", "screen_artefacts"), ("graphic_element", "screen_artefacts"), ("loose_fit", "screen_artefacts")])
+    ("plot_jitter", "screen_artefacts"), ("graphic_element", "screen_artefacts"), ("loose_fit", "screen_artefacts"),
+    ("below_threshold", "screen_artefacts"), ("not_data", "likely_innocent")])
 def test_placement(D, tmp_path, verdict, where):
     d = paper(tmp_path / "s", "p", note(verdict))
     assert D.placement(d) == where and D.is_finding(d) == (where == "")
@@ -81,7 +82,9 @@ def test_the_prompts_use_the_verdict_and_keep_the_rereview_hook(D):
     assert D.SKIP_EXISTING in body
     for name in ("triage_agent.md", "reproduction_repo_agent.md"):
         text = D.prompt_body(name)
-        assert "Verdict: <" in text and all(f"`{v}`" in text for v in T.VERDICTS), name
+        assert "Verdict: <" in text and all(f"`{v}`" in text for v in T.AGENT_VERDICTS), name
+        # Statistical strength comes from the chance figure: no agent may choose a chance-fit verdict.
+        assert "`loose_fit`" not in text and "below_threshold |" not in text and "| below_threshold" not in text, name
         assert "Category:" not in text and "Artefact type" not in text and "category A" not in text, name
 
 

@@ -167,9 +167,9 @@ illustrative or example values (search the XML for `simulat`, `random`, `synthet
 `hypothetical`, `illustrat`, `example`). Decide a first **verdict**, one of:
 
 - Not a problem: `disclosed_use` (simulated or random inputs, disclosed or evident: a simulation
-  study's parameters, a random initialisation, a worked example, randomised IDs),
-  `other_innocent`, or a screen artefact: `plot_jitter`, `graphic_element` (a drawing, not data),
-  `loose_fit` (a chance fit).
+  study's parameters, a random initialisation, a worked example), `not_data` (random IDs, sample
+  codes and other bookkeeping values), `other_innocent`, or a screen artefact: `plot_jitter`,
+  `graphic_element` (a drawing, not data).
 - `borderline`: random algorithm inputs or parameters whose nature the paper does not make clear.
 - `finding`: presented as measured data or reported results, with no disclosure found.
 
@@ -214,7 +214,7 @@ conclude something else, the verdict and the decision state the new conclusion.
 ```
 # Triage: <paper title>
 
-Verdict: <finding | borderline | disclosed_use | other_innocent | plot_jitter | graphic_element | loose_fit>
+Verdict: <finding | borderline | disclosed_use | not_data | other_innocent | plot_jitter | graphic_element>
 Decision: <repo, note only, or not reproducible>
 ```
 
@@ -224,14 +224,16 @@ classification, and the folder is sorted by it:
   unclear, or weakly disclosed. Random imputation whose imputed cells the table does not mark is
   `borderline`, not `disclosed_use`; say so in the note. Only these two go with `Decision: repo`.
 - `disclosed_use`: the paper states, or makes evident, that the values were simulated, synthetic
-  or random. `other_innocent`: innocent for another reason.
+  or random. `not_data`: generated identifiers or bookkeeping values (random patient or sample
+  IDs, sample codes, shuffled order keys). `other_innocent`: innocent for another reason.
 - `plot_jitter`: random spread of dots in a strip, box, swarm or bar-and-dot plot, or a jitter
   column. `graphic_element`: layout positions, legends, colour bars, schematics, icons, violin
-  outlines, markers over photographs, demonstration figures. `loose_fit`: a chance match (short
-  series, loose tolerance, near-constant, mostly-zero, ID or small-integer columns); most "not
-  reproducible" decisions.
-- A "not reproducible" decision you cannot explain as a chance fit keeps `finding` or
-  `borderline`, for a person to look at.
+  outlines, markers over photographs, demonstration figures.
+- Statistical strength is not yours to judge: the screen's false-positive control decides whether
+  a match could be a coincidence (a separate `below_threshold` verdict, set from its chance figure,
+  never by you). A "not reproducible" decision keeps `finding` or `borderline`, for a person to
+  look at; say what failed. For dots read from a PDF figure, reproducing positions only to within
+  a fraction of a pixel is expected, not a failure.
 
 Then, briefly: which values match (and how many reproduce), the quoted evidence for the
 verdict with its section, and, for a repo, its path.
