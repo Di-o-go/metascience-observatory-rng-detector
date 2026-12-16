@@ -48,7 +48,8 @@ def test_parse_reads_the_verdict_and_decision_lines():
 @pytest.mark.parametrize("verdict, where", [
     ("finding", ""), ("borderline", ""), ("disclosed_use", "likely_innocent"), ("other_innocent", "likely_innocent"),
     ("plot_jitter", "screen_artefacts"), ("graphic_element", "screen_artefacts"), ("loose_fit", "screen_artefacts"),
-    ("below_threshold", "screen_artefacts"), ("not_data", "likely_innocent")])
+    ("below_threshold", "screen_artefacts"), ("not_data", "likely_innocent"),
+    ("screen_problem", "screen_artefacts")])
 def test_placement(D, tmp_path, verdict, where):
     d = paper(tmp_path / "s", "p", note(verdict))
     assert D.placement(d) == where and D.is_finding(d) == (where == "")

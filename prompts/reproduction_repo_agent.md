@@ -169,7 +169,8 @@ illustrative or example values (search the XML for `simulat`, `random`, `synthet
 - Not a problem: `disclosed_use` (simulated or random inputs, disclosed or evident: a simulation
   study's parameters, a random initialisation, a worked example), `not_data` (random IDs, sample
   codes and other bookkeeping values), `other_innocent`, or a screen artefact: `plot_jitter`,
-  `graphic_element` (a drawing, not data).
+  `graphic_element` (a drawing, not data), `screen_problem` (the screen matched a flat,
+  near-constant or sorted run, or row numbers, which cannot be a random sequence).
 - `borderline`: random algorithm inputs or parameters whose nature the paper does not make clear.
 - `finding`: presented as measured data or reported results, with no disclosure found.
 
@@ -214,11 +215,11 @@ conclude something else, the verdict and the decision state the new conclusion.
 ```
 # Triage: <paper title>
 
-Verdict: <finding | borderline | disclosed_use | not_data | other_innocent | plot_jitter | graphic_element>
+Verdict: <finding | borderline | disclosed_use | not_data | other_innocent | plot_jitter | graphic_element | screen_problem>
 Decision: <repo, note only, or not reproducible>
 ```
 
-The verdict is one of those seven words exactly, alone on its line. It is the paper's whole
+The verdict is one of those eight words exactly, alone on its line. It is the paper's whole
 classification, and the folder is sorted by it:
 - `finding`: presented as measured data or reported results, no disclosure. `borderline`:
   unclear, or weakly disclosed. Random imputation whose imputed cells the table does not mark is

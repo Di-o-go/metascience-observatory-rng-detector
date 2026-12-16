@@ -28,6 +28,8 @@ VERDICTS = {
     "other_innocent": "innocent for another reason",
     "plot_jitter": "random spread of dots in a plot, or a jitter column",
     "graphic_element": "layout positions, legends, schematics, icons, demonstration figures",
+    "screen_problem": "the screen matched values that are not a random sequence: a flat or near-constant "
+                      "run (dots on a zero floor, a baseline), a sorted or evenly spaced column, row numbers",
     "below_threshold": "the chance of a match this strong arising by coincidence anywhere in the whole scan "
                        "is above the cut (1 in 10,000, about 44 bits); set from the computed chance figure, "
                        "never by a triage agent",
@@ -42,7 +44,7 @@ INNOCENT_GROUP = "likely_innocent"
 ARTEFACT_GROUP = "screen_artefacts"
 _GROUP = {"finding": "", "borderline": "", "disclosed_use": INNOCENT_GROUP, "other_innocent": INNOCENT_GROUP,
           "not_data": INNOCENT_GROUP, "plot_jitter": ARTEFACT_GROUP, "graphic_element": ARTEFACT_GROUP,
-          "below_threshold": ARTEFACT_GROUP, "loose_fit": ARTEFACT_GROUP}
+          "screen_problem": ARTEFACT_GROUP, "below_threshold": ARTEFACT_GROUP, "loose_fit": ARTEFACT_GROUP}
 DECISIONS = ("repo", "note only", "not reproducible", "pending")
 
 VERDICT_RE = re.compile(r"^[-*\s]*\**Verdict:?\**:?\s*`?(" + "|".join(VERDICTS) + r")\b", re.M | re.I)

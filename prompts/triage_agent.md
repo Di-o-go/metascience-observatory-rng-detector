@@ -40,9 +40,12 @@ Paper folders:
    decided that the match is too strong to be a coincidence; do not call a match a chance fit
    because the series is short, the tolerance looks loose, or the replay kit reproduces few values
    (for dots read from a PDF figure the kit usually reproduces none, because positions are only
-   accurate to a fraction of a pixel). If you think the screen matched something that is not a
-   random sequence at all (row numbers, a constant, sorted or evenly spaced column), say so in the
-   note under "Screen problem" and give your verdict for the values as they are.
+   accurate to a fraction of a pixel). The one exception is a match that cannot be a random
+   sequence at all, whatever its bit score, because the screen fitted it with a near-zero scale:
+   - `screen_problem`: the matched values are a flat or near-constant run (a row of dots on a zero
+     or floor value, a flat baseline), a sorted or evenly spaced column (a parameter axis, a time
+     grid), or row numbers. Say in the note which it is and how you saw it (the fitted scale, the
+     picture, the column).
 
    Not a problem, because generating the values was legitimate:
    - `disclosed_use`: generated values that the paper discloses, or that are evident from it.
@@ -88,7 +91,7 @@ Paper folders:
      they were generated.
 3. Ask whether the matched values are really data at all. Random IDs, sample codes and other
    bookkeeping values are `not_data`, whatever the column is called. Row numbers, a constant, or a
-   sorted or evenly spaced column cannot be a random sequence: report it as a screen problem (step 2).
+   sorted or evenly spaced column cannot be a random sequence: they are `screen_problem`.
 4. **Figure findings** (the context has a "Figure findings" section). Open both pictures it names
    with the Read tool: `triage_fig_<n>.png` (the matched region boxed in red) and
    `triage_page_<n>.png`. Then decide which of these it is:
@@ -115,7 +118,7 @@ Paper folders:
    ```
    # Triage: <paper title>
 
-   Verdict: <finding | borderline | disclosed_use | not_data | other_innocent | plot_jitter | graphic_element>
+   Verdict: <finding | borderline | disclosed_use | not_data | other_innocent | plot_jitter | graphic_element | screen_problem>
    Decision: <pending (for finding and borderline) or note only (for every other verdict)>
 
    - **What matched:** <one or two lines: which table or sheet and columns, how many values, generator and seed>
