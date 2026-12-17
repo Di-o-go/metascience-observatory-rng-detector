@@ -303,7 +303,7 @@ Run as `rngdetect` or `python -m rngdetect.cli`. Each command has `--help`.
 | `coverage RUN` | the share of a run's files with usable vector, raster or tabular input |
 | `europepmc`, `pmc-sheets`, `pmc-pdfs`, `arxiv-src`, `fileset` | corpus screens ([docs/corpus_runs.md](docs/corpus_runs.md)) |
 | `review-tables`, `replay-kits`, `export-workbench` | review and export hits ([docs/review_and_export.md](docs/review_and_export.md)) |
-| `matlab-seeds`, `matlab-check`, `stata-seeds` | help with the MATLAB and Stata exports |
+| `matlab-seeds`, `matlab-check`, `stata-seeds`, `stata-check` | help with the MATLAB and Stata exports |
 
 Options of `screen`:
 

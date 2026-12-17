@@ -49,8 +49,13 @@ def cmd_matlab_check(a):
 
 
 def cmd_stata_seeds(a):
-    from .generators.seeds import default_seeds
-    print("\n".join(str(s) for s in default_seeds(a.max_seed) if s <= 2**31 - 1))
+    from .generators.stata import export_seeds
+    print("\n".join(str(s) for s in export_seeds()))
+
+
+def cmd_stata_check(a):
+    from .generators.stata import check_export
+    print("\n".join(check_export(a.dir)))
 
 
 def cmd_extract(a):
@@ -305,9 +310,13 @@ def main(argv=None):
     mc.add_argument("--dir", type=Path, default=None, help="default ~/.cache/rngdetect/matlab_export")
     mc.set_defaults(fn=cmd_matlab_check)
 
-    ss = sub.add_parser("stata-seeds", help="print the seed list for scripts/stata_export_rnormal.do")
-    ss.add_argument("--max-seed", type=int, default=1023)
+    ss = sub.add_parser("stata-seeds", help="print the seed list for scripts/stata_export.do (main index, then decoy)")
     ss.set_defaults(fn=cmd_stata_seeds)
+
+    sc = sub.add_parser("stata-check", help="check a Stata export (runiform vs the reimplementation, rnormal parts, "
+                                            "uniforms used by the other functions)")
+    sc.add_argument("--dir", type=Path, default=None, help="default ~/.cache/rngdetect/stata_export")
+    sc.set_defaults(fn=cmd_stata_check)
 
     e = sub.add_parser("extract", help="list the sequences an input yields (no matching)")
     e.add_argument("path")

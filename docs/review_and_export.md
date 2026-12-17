@@ -132,7 +132,7 @@ All in `scripts/`; each has its usage in its docstring.
 
 | script | purpose |
 |---|---|
-| `matlab_export_randn.m`, `stata_export_rnormal.do`, `spss_export_streams.sps` (written by `make_spss_export.py`) | one-off stream exports run inside MATLAB, Stata and SPSS. Nothing reads the Stata `runiform_check.csv` yet; the SPSS files are read by `generators/spss.py` |
+| `matlab_export_randn.m`, `stata_export.do` (zipped for a Stata user by `make_stata_package.py`), `spss_export_streams.sps` (written by `make_spss_export.py`) | one-off stream exports run inside MATLAB, Stata and SPSS. The Stata export also records checks of `runiform()`, `runiformint()`, other distributions, `drawnorm`, `sample` and `mt64s`, read by `rngdetect stata-check`; the SPSS files are read by `generators/spss.py` |
 | `set_prepare.py`, `set_report.py` | prepare and report an author-set screen (`fileset`) |
 | `pmc_sheets_batch_sample.py`, `pmc_sheets_ready.py` | pick and list articles for the spreadsheet screen |
 | `auto_export.py`, `fetch_pmc_pdfs.py` | follow a screen into the review project; fetch article PDFs from the PMC Open Access bucket |

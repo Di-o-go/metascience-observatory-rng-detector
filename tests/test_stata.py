@@ -51,7 +51,7 @@ def test_mt64_vectorised_matches_scalar_reference_across_twists():
         x ^= (x << 17) & 0x71D67FFFEDA60000
         x ^= (x << 37) & 0xFFF7EEE000000000
         x ^= x >> 43
-        out.append(((x & M) >> 11) * 2.0 ** -53)
+        out.append((((x & M) >> 11) | 1) * 2.0 ** -53)   # Stata sets the lowest of the 53 bits
     assert np.array_equal(stata.mt64_uniform([7], 700)[0], out)
 
 
@@ -60,10 +60,41 @@ def test_invnormal_is_ndtri_of_runiform():
     assert np.array_equal(generate(SPEC_BY_NAME["stata_kiss32:normal:invnormal"], 5, 50), ndtri(u))
 
 
-def test_rnormal_spec_needs_export(monkeypatch, tmp_path):
+def test_kiss32_rnormal_spec_needs_export(monkeypatch, tmp_path):
     monkeypatch.setenv("RNGDETECT_STATA_EXPORT", str(tmp_path))
     with pytest.raises(RuntimeError):
-        generate(SPEC_BY_NAME["stata_mt64:normal"], 1, 10)
+        generate(SPEC_BY_NAME["stata_kiss32:normal"], 1, 10)
+
+
+# Stata/MP 19.0 (Mac, Apple Silicon) export of 2026-12-14, printed with %24.16e
+STATA19_RUNIFORM_42 = [0.7551555329545391, 0.6390313938546975, 0.7521452007480266, 0.13627268363243716]
+STATA19_RNORMAL_LAUNCH = [2.025587822749772, 1.0426311244960385, 0.29771235943439134, -1.722131651532008,
+                          -0.72919952003246, 0.8618260782604765, -0.2393540123696378, 0.5165489944471661,
+                          -1.8120157366949066, -1.015124376833262, 1.095367580002611, 1.3326492353548138]
+
+
+def test_mt64_runiform_is_bit_exact_against_stata19():
+    assert stata.mt64_uniform([42], 4)[0].tolist() == STATA19_RUNIFORM_42
+    u = stata.mt64_uniform([1, 2, 3], 2000)
+    assert np.all((u * 2.0 ** 53) % 2 == 1) and u.min() > 0 and u.max() < 1      # odd multiples of 2^-53
+
+
+def test_mt64_rnormal_matches_stata19(monkeypatch, tmp_path):
+    monkeypatch.setenv("RNGDETECT_STATA_EXPORT", str(tmp_path))                     # no export needed
+    z = generate(SPEC_BY_NAME["stata_mt64:normal"], stata.LAUNCH_SEED, 12)
+    assert z == pytest.approx(STATA19_RNORMAL_LAUNCH, abs=1e-13)
+    assert generate(SPEC_BY_NAME["stata_mt64:normal"], 2024, 5869)[5868] == pytest.approx(-4.282132451903338, abs=1e-13)  # tail
+
+
+def test_mt64_rnormal_words_used_and_moments():
+    raw = stata.mt64_raw([5, 6, 7, 8], 70_000)
+    z, used = stata.rnormal_from_raw(raw, 20_000)
+    assert 3.05 < used.mean() / 20_000 < 3.16                                      # 3 per draw, 2 more per rejection
+    assert abs(z.mean()) < 0.02 and abs(z.std() - 1) < 0.02
+    one = stata.rnormal_from_raw(raw[2:3], 20_000)[0]                              # a row alone gives the same draws
+    assert np.array_equal(one[0], z[2])
+    with pytest.raises(ValueError):
+        stata.rnormal_from_raw(raw[:, :1000], 20_000)
 
 
 def test_stata_column_found_with_replay(small_index_dir):
@@ -80,3 +111,82 @@ def test_stata_column_found_with_replay(small_index_dir):
              locator="", family="sbp", axis="column", scope="family", obs_start=0, obs_end=60, tier=1,
              max_abs_resid=0.05, kind="ordered")
     assert "invnormal(runiform())" in replay_script([h])
+
+
+# ---------------------------------------------------------------- export round trip (fake Stata output)
+def _fake_export(d, seeds, L=300):
+    """What scripts/stata_export.do writes, made from the reimplementation (rnormal faked as ndtri)."""
+    import pandas as pd
+    d.mkdir(exist_ok=True)
+    (d / "seeds.txt").write_text("\n".join(map(str, seeds)) + "\n")
+    rows = []
+    for rng in ("mt64", "kiss32"):
+        u = (stata.mt64_uniform if rng == "mt64" else stata.kiss32_uniform)(seeds, 2000)
+        z = ndtri(u[:, :L])
+        for part, k0 in enumerate(range(0, len(seeds), 2), start=1):
+            pd.DataFrame({f"z{k + 1}": z[k] for k in range(k0, min(k0 + 2, len(seeds)))}).to_stata(
+                d / f"rnormal_{rng}_part{part}.dta", write_index=False)
+        for k, s in enumerate(seeds):
+            rows += [("runiform", rng, s, i + 1, u[k, i]) for i in range(50)]
+            rows += [("rnormal", rng, s, i + 1, z[k, i]) for i in range(200)]
+            rows += [("rnormal_120_15", rng, s, i + 1, 120 + 15 * z[k, i]) for i in range(200)]
+            rows += [("runiformint(1;6)", rng, s, i + 1, 1 + np.floor(6 * u[k, i])) for i in range(200)]
+            rows += [("after_rnormal_10", rng, s, i + 1, u[k, 10 + i]) for i in range(20)]
+            if rng == "mt64":                    # pretend rnormal() takes 1 uniform, or 2 when u < 0.1
+                pos = 0
+                for i in range(30):
+                    pos += 1 if u[k, pos] >= 0.1 else 2
+                    rows += [("interleaved_rnormal", rng, s, i + 1, 0.0), ("interleaved_runiform", rng, s, i + 1, u[k, pos])]
+                    pos += 1
+                rows += [("runiform_ab_float", "default", s, i + 1, float(np.float32(.03 + .02 * u[k, i]))) for i in range(50)]
+                x = np.full(60, np.nan); x[2::3] = u[k, :20]
+                rows += [("runiform_if_mod3", "default", s, i + 1, x[i]) for i in range(60)]
+            if rng == "kiss32":
+                rows += [("uniform", "v13", s, i + 1, u[k, i]) for i in range(50)]
+                rows += [("rnormal", "v13", s, i + 1, z[k, i]) for i in range(200)]
+    with open(d / "checks.csv", "w") as f:
+        f.write("test,rng,seed,i,value\n")
+        for t, r, s, i, v in rows:
+            f.write(f"{t},{r},{s},{i},{v:24.16e}\n" if np.isfinite(v) else f"{t},{r},{s},{i},.\n")
+    fresh = stata.mt64_uniform([stata.LAUNCH_SEED], 20)[0]
+    (d / "fresh_session.csv").write_text("rng_current,i,u\n" + "".join(f"mt64,{i + 1},{v:24.16e}\n" for i, v in enumerate(fresh)))
+    return z
+
+
+def test_export_parts_load_and_check(tmp_path, monkeypatch):
+    seeds = [0, 42, 123456789]
+    d = tmp_path / "out"
+    z = _fake_export(d, seeds)
+    monkeypatch.setenv("RNGDETECT_STATA_EXPORT", str(d))
+    got = generate(SPEC_BY_NAME["stata_kiss32:normal"], 42, 100)
+    assert np.array_equal(got, z[1, :100])
+    assert (d / "rnormal_kiss32.bin").exists()                     # parts cached as .bin
+    rep = "\n".join(stata.check_export(d, search=5000))
+    assert "mt64 runiform(): 3 of 3 seeds match stata_mt64 bit for bit" in rep and "version 13 prefix, uniform(): 3 of 3 seeds are stata_kiss32" in rep
+    assert "fresh session (mt64): equals" in rep
+    assert "rnormal mt64: parts agree with checks.csv on 3 of 3" in rep
+    assert "rnormal(120,15) kiss32: equals 120 + 15*rnormal() on 3 of 3" in rep
+    assert "version 13 rnormal(): equals set rng kiss32 rnormal() on 3 of 3" in rep
+    assert "after_rnormal_10 mt64: offsets [10, 10, 10]" in rep
+    assert "runiformint(1;6) kiss32: equals 1 + floor(6*runiform()) on 3 of 3" in rep
+    assert "rnormal() mt64, uniforms per call over 90 calls: 1 uniform:" in rep and "2 uniforms:" in rep
+    assert "runiform_ab_float: equals the formula (stored as float) on 3 of 3" in rep
+    assert "draws only for the kept rows on 3 of 3 seeds, one draw for every row on 0 of 3" in rep
+
+
+def test_check_stops_on_runiform_mismatch(tmp_path):
+    d = tmp_path / "out"
+    _fake_export(d, [5])
+    lines = (d / "checks.csv").read_text().splitlines()
+    i = next(k for k, ln in enumerate(lines) if ln.startswith("runiform,kiss32,5,1,"))
+    lines[i] = "runiform,kiss32,5,1, 5.0000000000000000e-01"
+    (d / "checks.csv").write_text("\n".join(lines) + "\n")
+    with pytest.raises(RuntimeError, match="kiss32 runiform seed 5"):
+        stata.check_export(d, search=1000)
+
+
+def test_export_seeds_cover_main_and_decoy():
+    from rngdetect.generators.seeds import decoy_seeds, default_seeds
+    s = stata.export_seeds()
+    assert len(s) == len(set(s)) and max(s) <= 2**31 - 1
+    assert stata.LAUNCH_SEED in s and set(decoy_seeds(len(default_seeds()))) <= set(s)
