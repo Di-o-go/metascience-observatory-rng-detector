@@ -128,6 +128,23 @@ def _native_pass(seqs, index, done, hits, seeds_by_page, matchers, deep, backend
     return sorted_found
 
 
+def _drop_runiformint_echoes(hits: list[Hit]) -> None:
+    """A `stata_mt64:uniform:int<m>` stream is the same seed's runiform() draws below m/2^k, rescaled
+    and with the rest left out, so an order-free match of runiform() values also fits it (on the
+    draws that were kept). When the uniform stream of the same seed explains overlapping values of the
+    same sequence, the runiformint() hit says nothing more: drop it, in place."""
+    def key(h):
+        return (h.file, h.locator, h.family, h.axis, h.scope, h.seed)
+    uni = defaultdict(list)
+    for h in hits:
+        if h.generator == "stata_mt64:uniform":
+            uni[key(h)].append((h.obs_start, h.obs_end))
+    if not uni:
+        return
+    hits[:] = [h for h in hits if not (h.generator.startswith("stata_mt64:uniform:int")
+                                       and any(a < h.obs_end and h.obs_start < b for a, b in uni.get(key(h), ())))]
+
+
 def screen_sequences(seqs: list[Sequence], index: StreamIndex, deep: bool = False, gpu: bool = False,
                      matchers: tuple[str, ...] = ALL_MATCHERS, hits: list[Hit] | None = None) -> list[Hit]:
     """Run the matching logic over the sequences of one file. `matchers` selects the passes:
@@ -213,6 +230,7 @@ def screen_sequences(seqs: list[Sequence], index: StreamIndex, deep: bool = Fals
                                   backend=backend):
                 hits.append(hit_from_paired(s, h, index, s.covariate))
                 done.add(i)
+    _drop_runiformint_echoes(hits)
     settle_jitter_blocks(hits)
     corroborate(hits)
     return hits

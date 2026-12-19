@@ -80,6 +80,22 @@ def _fmt(x: float) -> str:
     return f"{x:.6g}"
 
 
+def _runiformint_call(spec, loc: float, slope: float, n: int) -> str | None:
+    """`generate x = runiformint(a, b)` for a hit on a `stata_mt64:uniform:int<m>` stream, or None.
+    runiformint(a, a+r-1) gives the same stream for r = m, 2m, 4m, ... (`stata.runiformint_stream_from_raw`),
+    so r is the one of those nearest the fitted scale, and a follows from the fitted offset
+    (a + floor(r x) is fitted as round(loc + slope x), loc about a - 1/2)."""
+    from ..generators.stata import runiformint_n
+    m = runiformint_n(spec.variant) if spec.generator == "stata_mt64" else None
+    if m is None or slope <= 0:
+        return None
+    r = m
+    while abs(2 * r - slope) < abs(r - slope):
+        r *= 2
+    a = int(round(loc + 0.5))
+    return f"generate x = runiformint({a}, {a + r - 1})  // {n} obs"
+
+
 def replay_script(hits: list[dict]) -> str:
     """Hits (dicts) for one file. Groups by generator+seed; lists blocks in stream order.
 
@@ -131,6 +147,8 @@ def replay_script(hits: list[dict]) -> str:
                 call = f"{h['axis']} = {terms} {sign} {draws}   # trend of degree {ex.get('trend_degree')} plus seeded noise"
             elif spec.family == "normal":
                 call = _CALL.get((gen, spec.variant), _CALL[(gen, "normal")]).format(loc=_fmt(loc), scale=_fmt(abs(slope)), n=h["n"])
+            elif (ri := _runiformint_call(spec, loc, slope, h["n"])) is not None:
+                call = ri
             else:
                 lo, hi = sorted((loc, loc + slope))
                 call = _CALL[(gen, "uniform")].format(lo=_fmt(lo), hi=_fmt(hi), n=h["n"])

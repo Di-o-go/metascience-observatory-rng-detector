@@ -218,3 +218,57 @@ def test_export_seeds_cover_main_and_decoy():
     s = stata.export_seeds()
     assert len(s) == len(set(s)) and max(s) <= 2**31 - 1
     assert stata.LAUNCH_SEED in s and set(decoy_seeds(len(default_seeds()))) <= set(s)
+
+
+# ---------------------------------------------------------------- runiformint() as a screen family
+@pytest.mark.parametrize("m", stata.RUNIFORMINT_N)
+def test_runiformint_stream_floors_to_runiformint(m):
+    x = generate(SPEC_BY_NAME[f"stata_mt64:uniform:int{m}"], 42, 400)
+    assert x.min() >= 0 and x.max() < 1
+    for r in (m, 2 * m, 4 * m):                     # r and 2r reject the same outputs: one stream
+        for a in (0, 1, -3):
+            want = stata.mt64_runiformint([42], a, a + r - 1, 400)[0]
+            assert np.array_equal(a + np.floor(r * x).astype(np.int64), want), (r, a)
+
+
+def test_runiformint_stream_vectorised_and_power_of_two():
+    rows = stata.mt64_runiformint_stream([3, 4, 5], 7, 300)
+    assert np.array_equal(rows[1], stata.mt64_runiformint_stream([4], 7, 300)[0])
+    assert np.array_equal(stata.mt64_runiformint_stream([4], 8, 300)[0], stata.mt64_uniform([4], 300)[0])
+    assert stata.runiformint_n("int25") == 25 and stata.runiformint_n("uniform") is None
+    assert all(m % 2 for m in stata.RUNIFORMINT_N)   # an even range is its odd part's stream
+    with pytest.raises(ValueError):
+        stata.generate("kiss32", "int5", 1, 10)
+
+
+def _int_column(a, b, seed, n, file="f.csv"):
+    v = stata.mt64_runiformint([seed], a, b, n)[0].astype(float)
+    return Sequence(v, True, Provenance("tabular", file, "", "score", "column"), 0.5, "data")
+
+
+@pytest.mark.parametrize("a,b,seed,file,want", [
+    (1, 6, 42, "dice.csv", "runiformint(1, 6)"),         # shortlist seed: the coarse scan finds it anywhere
+    (0, 99, 13, "pct.csv", "runiformint(0, 99)"),
+    (1, 5, 7, "likert.csv", "runiformint(1, 5)"),
+    (0, 10, 9, "pain.dta", "runiformint(0, 10)"),         # seed 9 is not on the shortlist: the .dta pass
+])
+def test_runiformint_column_found_with_replay(small_index_dir, a, b, seed, file, want):
+    from rngdetect.screen import screen_sequences
+    ix = StreamIndex(small_index_dir)
+    hits = screen_sequences([_int_column(a, b, seed, 120, file)], ix, matchers=("ordered",))
+    assert hits
+    h = hits[0]
+    m = b - a + 1
+    while m % 2 == 0:
+        m //= 2
+    assert h.generator == f"stata_mt64:uniform:int{m}" and h.seed == seed and h.offset == 0
+    assert want in replay_script([h.to_dict()])
+    assert "runiformint(a, a+" in SPEC_BY_NAME[h.generator].snippet(seed)
+
+
+def test_runiformint_column_off_the_shortlist_needs_native_pass_or_deep(small_index_dir):
+    from rngdetect.screen import screen_sequences
+    ix = StreamIndex(small_index_dir)
+    assert not screen_sequences([_int_column(0, 10, 9, 120)], ix, matchers=("ordered",))
+    hits = screen_sequences([_int_column(0, 10, 9, 120)], ix, matchers=("ordered",), deep=True)
+    assert [(h.generator, h.seed) for h in hits][:1] == [("stata_mt64:uniform:int11", 9)]
