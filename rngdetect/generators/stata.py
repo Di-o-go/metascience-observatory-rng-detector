@@ -20,9 +20,12 @@ Families
   uniform    runiform(), runiform(a,b), and floor() of them (affine images). runiformint(a,b)
              is a floor() image only when b-a+1 is a power of two: on mt64 it takes the top
              k = ceil(log2(b-a+1)) bits of each 64-bit output and skips outputs out of range
-             (`mt64_runiformint`, `runiformint_from_raw`). The screen does not search it as a
-             family of its own yet. kiss32 runiformint() uses 6-8 outputs per call and is not
-             reimplemented.
+             (`mt64_runiformint`, `runiformint_from_raw`). The screen searches it as families of
+             its own, `stata_mt64:uniform:int<m>` for the odd m in RUNIFORMINT_N: the stream is
+             2^k u / n over the outputs kept, so runiformint(a, a+n-1) = a + floor(n x), a floor()
+             image like runiform() columns; n, 2n, 4n, ... keep the same outputs and give the same
+             stream, so int25 also covers 1-50, 0-99, 1-100 and 1-200. kiss32 runiformint() uses
+             6-8 outputs per call and is not reimplemented.
   invnormal  invnormal(runiform()) - the classic Stata idiom for normal draws, and the only
              way before rnormal() existed (Stata 10.1); one uniform per draw.
   normal     rnormal(): Marsaglia-MacLaren-Bray rectangle-wedge-tail with a Walker alias
@@ -51,6 +54,10 @@ import numpy as np
 # stream therefore equals `set seed 123456789` only up to the first draw: once numbers have been
 # generated the state has moved on. User seeds must lie in 0 .. 2^31-1.
 LAUNCH_SEED = 123456789
+# runiformint(a, b) ranges n = b - a + 1 indexed as families of their own (`stata_mt64:uniform:int<n>`):
+# dice, Likert scales, 1-10 and 0-99/1-100. A power of two needs no family: it is a floor() image of
+# runiform(). Each family is one more index shard (1,104 seeds x 16,000 draws, like any other).
+RUNIFORMINT_N = (3, 5, 7, 11, 25)
 _U64 = np.uint64
 _NN, _MM = 312, 156
 _MATRIX_A = _U64(0xB5026F5AA96619E9)
@@ -140,6 +147,46 @@ def mt64_runiformint(seeds, a: int, b: int, length: int) -> np.ndarray:
                 break
             words = int(words * 1.2) + 64
     return out
+
+
+def runiformint_stream_from_raw(raw: np.ndarray, n: int) -> np.ndarray:
+    """The draws of runiformint(a, a+n-1) as uniforms on [0, 1): 2^k u / n for each output kept
+    (u = runiform() of that output, k = ceil(log2 n)), so that runiformint(a, a+n-1) = a + floor(n x)
+    exactly. This is the stream the screen indexes as `stata_mt64:uniform:int<n>`: a column of
+    runiformint() values is then a floor() image of it, as runiform() columns are of the uniform stream."""
+    n = int(n)
+    if n < 1:
+        raise ValueError("runiformint needs b >= a")
+    k = max(int(n - 1).bit_length(), 0)
+    raw = np.asarray(raw, dtype=_U64)
+    keep = (raw >> _U64(64 - k)) < _U64(n) if k else np.ones(len(raw), dtype=bool)
+    return _mt64_u(raw[keep]) * (2.0 ** k / n)
+
+
+def mt64_runiformint_stream(seeds, n: int, length: int) -> np.ndarray:
+    """`runiformint_stream_from_raw` after `set seed s`, `length` values per seed (one row per seed)."""
+    seeds = np.asarray(np.atleast_1d(seeds), dtype=np.int64)
+    k = max(int(n - 1).bit_length(), 0)
+    words = int(length * 2 ** k / n * 1.05) + 256          # expected outputs, with room
+    out = np.empty((len(seeds), length))
+    todo = np.arange(len(seeds))
+    while len(todo):
+        raw = mt64_raw(seeds[todo], words)
+        short = []
+        for j, i in enumerate(todo):
+            x = runiformint_stream_from_raw(raw[j], n)
+            if len(x) >= length:
+                out[i] = x[:length]
+            else:
+                short.append(i)
+        todo = np.array(short, dtype=np.int64)
+        words = int(words * 1.2) + 256
+    return out
+
+
+def runiformint_n(family: str) -> int | None:
+    """n of a runiformint family name ('int6' -> 6), else None."""
+    return int(family[3:]) if family.startswith("int") and family[3:].isdigit() else None
 
 
 # ---------------------------------------------------------------- rnormal() on mt64
@@ -534,6 +581,11 @@ def check_export(d: Path | None = None, search: int = 200_000) -> list[str]:
 def generate_many(rng: str, family: str, seeds: list[int], length: int) -> np.ndarray:
     if family == "normal":
         return mt64_rnormal(seeds, length) if rng == "mt64" else _load_rnormal(rng, seeds, length)
+    n = runiformint_n(family)
+    if n is not None:
+        if rng != "mt64":
+            raise ValueError("runiformint() is reimplemented for mt64 only")
+        return mt64_runiformint_stream(seeds, n, length)
     u = (mt64_uniform if rng == "mt64" else kiss32_uniform)(seeds, length)
     if family == "uniform":
         return u

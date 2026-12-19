@@ -100,6 +100,8 @@ SNIPPETS = {
     ("stata_mt64", "uniform", ""): "set seed {seed}; generate x = runiform(a, b)   // Stata 14+",
     ("stata_mt64", "normal", "invnormal"): "set seed {seed}; generate x = m + s*invnormal(runiform())   // Stata 14+",
     ("stata_mt64", "normal", ""): "set seed {seed}; generate x = rnormal(m, s)   // Stata 14+",
+    **{("stata_mt64", "uniform", f"int{n}"): f"set seed {{seed}}; generate x = runiformint(a, a+{n - 1})   // Stata 14+"
+       for n in stata.RUNIFORMINT_N},
     ("stata_kiss32", "uniform", ""): "set seed {seed}; generate x = a + (b-a)*uniform()   // Stata 13 or earlier (kiss32)",
     ("stata_kiss32", "normal", "invnormal"): "set seed {seed}; generate x = m + s*invnorm(uniform())   // Stata 13 or earlier (kiss32)",
     ("stata_kiss32", "normal", ""): "set seed {seed}; generate x = rnormal(m, s)   // Stata 13 or earlier (kiss32)",
@@ -151,8 +153,11 @@ STREAM_SPECS: list[StreamSpec] = [
     StreamSpec("stata_mt64", "normal", "", "invnormal"),
     StreamSpec("stata_kiss32", "uniform", ""),
     StreamSpec("stata_kiss32", "normal", "", "invnormal"),
-    StreamSpec("stata_mt64", "normal", ""),     # rnormal(): needs a Stata export, skipped without one
+    StreamSpec("stata_mt64", "normal", ""),     # rnormal(): generated natively
     StreamSpec("stata_kiss32", "normal", ""),   # rnormal() under kiss32: same export
+    # runiformint(a, a+n-1) for the common ranges that are not a power of two (those are floor images
+    # of the uniform stream): rejection makes each n its own stream
+    *(StreamSpec("stata_mt64", "uniform", "", f"int{n}") for n in stata.RUNIFORMINT_N),
     *(StreamSpec(m, fam, "", var) for m in vba.MODES
       for fam, var in (("uniform", ""), ("normal", "invnormal"))),
     *(StreamSpec(m, fam, "", var) for m in atp.MODES

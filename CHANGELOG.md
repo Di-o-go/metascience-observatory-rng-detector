@@ -12,6 +12,22 @@ uncommitted edits, and a hash of its code). Bump it by hand:
 
 Two results with the same MAJOR.MINOR differ because of the papers, not the detector.
 
+## 0.7.0 — 2026-12-19
+
+- Stata mt64 `runiformint(a,b)` is a screen family. `stata_mt64:uniform:int<m>` holds, for each
+  output `runiformint()` keeps, `2^k u / n` (`stata.runiformint_stream_from_raw`), so a column of
+  `runiformint(a, a+n-1)` is `a + floor(n x)`: a floor image the ordered matcher already handles, as it
+  does `floor()` of `runiform()`. A range and its doubles keep the same outputs (1-3, 1-6, 1-12 are one
+  stream), so five families cover the common ranges: m = 3, 5, 7, 11, 25 (dice 1-6, Likert 1-5 and 1-7,
+  0-10, 1-10, 1-100, 0-99, 1-50, ...). A range of a power of two needed none: it is the uniform stream.
+  The replay script writes the `runiformint(a, b)` call. Five more shards in an index built from this
+  release; earlier indexes do not hold them. kiss32 `runiformint()` is still not reimplemented.
+- A runiformint() stream rescales a subset of the same seed's runiform() draws, so an order-free match
+  of runiform() values also fits it. Such a hit is dropped when the uniform stream of the same seed
+  already explains overlapping values of the sequence (`screen._drop_runiformint_echoes`).
+- Whole-number columns are found by the coarse correlation scan, which covers the shortlist seeds
+  without `--deep` or `--gpu`; a `.dta` file's native pass covers every seed.
+
 ## 0.6.1 — 2026-12-14
 
 - `rngdetect export-workbench` (and `summary`) no longer fail on a run made with
