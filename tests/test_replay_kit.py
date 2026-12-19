@@ -8,7 +8,7 @@ import sys
 import numpy as np
 import pytest
 
-from rngdetect.generators import SPEC_BY_NAME, generate
+from rngdetect.generators import SPEC_BY_NAME, generate, matlab
 from rngdetect.report.replay_kit import PY_FAMILIES, _decimals, _snap, write_kit
 
 
@@ -34,13 +34,25 @@ def test_decimals_and_snap():
 
 
 PY_SPECS = sorted(n for n, s in SPEC_BY_NAME.items() if s.generator in PY_FAMILIES)
+# randn and the legacy v4/v5 streams are read from an export made in MATLAB itself
+# (scripts/matlab_export_randn.m); without it they cannot be generated.
+EXPORT_SPECS = [n for n in PY_SPECS if (SPEC_BY_NAME[n].generator, SPEC_BY_NAME[n].family) in matlab.EXPORT_FILES]
+NATIVE_SPECS = [n for n in PY_SPECS if n not in EXPORT_SPECS]
 
 
-def test_every_python_variant_replays(tmp_path):
+def _have_matlab_export() -> bool:
+    d = matlab.export_dir()
+    if not (d / "seeds.txt").exists():
+        return False
+    return all((d / matlab.EXPORT_FILES[(SPEC_BY_NAME[n].generator, SPEC_BY_NAME[n].family)]).exists()
+               for n in EXPORT_SPECS)
+
+
+def _check_variants_replay(tmp_path, names):
     paper = tmp_path / "paper"
     (paper / "forensic_review_rng").mkdir(parents=True)
     results, rows = [], []
-    for k, name in enumerate(PY_SPECS):
+    for k, name in enumerate(names):
         h = _hit(name, 42 + k, 37, 25, 10.0 + k, 2.5, 3, paper / f"f{k}.xlsx", k)
         results.append({"file": h["file"], "hits": [h]})
         rows.append({"slug": name, "computed": {"blocks": [{}]}})
@@ -48,15 +60,30 @@ def test_every_python_variant_replays(tmp_path):
     kit = write_kit(paper, results, doc)
     assert kit["translation_ok"] is True
     assert kit["python"]["exit"] == 0, kit["python"]
-    assert kit["python"]["reproduced"] == kit["python"]["claimed"] == 25 * len(PY_SPECS)
-    assert kit["all_reproduced"] is True
+    assert kit["python"]["reproduced"] == kit["python"]["claimed"] == 25 * len(names)
+    # The MATLAB-equivalent blocks also get a replay.m, checked in GNU Octave. Without Octave the
+    # kit is, by design, not fully verified, even though every block reproduced in Python.
+    verified = shutil.which("octave") is not None or kit["octave"] is None
+    assert kit["all_reproduced"] is verified, kit["octave"]
     b = doc["findings"][0]["computed"]["blocks"][0]
     assert b["replay_params"]["a"] == 10.0 and b["replay_params"]["b"] == 2.5
-    assert doc["findings"][0]["computed"]["replay_kit"]["all_reproduced"] is True
+    assert doc["findings"][0]["computed"]["replay_kit"]["all_reproduced"] is verified
     with open(paper / "forensic_review_rng/replay/compare.csv") as f:
         r = next(csv.DictReader(f))
     assert set(r) >= {"published", "generated", "diff"} and "match" not in r
     assert "rngdetect" not in (paper / "forensic_review_rng/replay/replay.py").read_text().split('"""', 2)[2]
+
+
+def test_every_python_variant_replays(tmp_path):
+    """Every variant the kit replays in Python that needs no MATLAB export."""
+    _check_variants_replay(tmp_path, NATIVE_SPECS)
+
+
+@pytest.mark.skipif(not _have_matlab_export(),
+                    reason="no MATLAB export (run scripts/matlab_export_randn.m; RNGDETECT_MATLAB_EXPORT)")
+def test_every_matlab_export_variant_replays(tmp_path):
+    """randn and the legacy v4/v5 streams, replayed from the MATLAB export."""
+    _check_variants_replay(tmp_path, EXPORT_SPECS)
 
 
 def test_a_wrong_value_fails_the_replay(tmp_path):
