@@ -17,7 +17,12 @@ kiss32 Marsaglia's KISS: x <- 69069x + 1234567, y xorshift (13, 17, 5), two 16-b
        0.643220667960122228; seed 472195 -> 0.247166610788553953, 0.593119932804256678.
 
 Families
-  uniform    runiform(), runiform(a,b), and runiformint/floor() of them (affine images).
+  uniform    runiform(), runiform(a,b), and floor() of them (affine images). runiformint(a,b)
+             is a floor() image only when b-a+1 is a power of two: on mt64 it takes the top
+             k = ceil(log2(b-a+1)) bits of each 64-bit output and skips outputs out of range
+             (`mt64_runiformint`, `runiformint_from_raw`). The screen does not search it as a
+             family of its own yet. kiss32 runiformint() uses 6-8 outputs per call and is not
+             reimplemented.
   invnormal  invnormal(runiform()) - the classic Stata idiom for normal draws, and the only
              way before rnormal() existed (Stata 10.1); one uniform per draw.
   normal     rnormal(): Marsaglia-MacLaren-Bray rectangle-wedge-tail with a Walker alias
@@ -103,6 +108,38 @@ def _mt64_u(raw: np.ndarray) -> np.ndarray:
 
 def mt64_uniform(seeds, length: int) -> np.ndarray:
     return _mt64_u(mt64_raw(seeds, length))
+
+
+# ---------------------------------------------------------------- runiformint() on mt64
+def runiformint_from_raw(raw: np.ndarray, a: int, b: int) -> tuple[np.ndarray, np.ndarray]:
+    """runiformint(a, b) from one row of 64-bit mt64 outputs: a + the top k bits of each output,
+    k = ceil(log2(b - a + 1)), skipping outputs whose top bits are >= b - a + 1 (rejection).
+    Worked out from the Stata 19 export (2026-12-19; equal on all 15 exported series). It is not
+    a + floor((b-a+1)*runiform()) unless b - a + 1 is a power of two. Returns (values, index of the
+    raw output each value used), so a draw that starts anywhere in a session can be followed."""
+    n = int(b) - int(a) + 1
+    if n < 1:
+        raise ValueError("runiformint needs b >= a")
+    k = max(int(n - 1).bit_length(), 0)
+    top = (np.asarray(raw, dtype=_U64) >> _U64(64 - k)) if k else np.zeros(len(raw), dtype=_U64)
+    used = np.flatnonzero(top < _U64(n))
+    return int(a) + top[used].astype(np.int64), used
+
+
+def mt64_runiformint(seeds, a: int, b: int, length: int) -> np.ndarray:
+    """`set seed s` then runiformint(a, b), `length` values per seed (one row per seed)."""
+    seeds = list(np.atleast_1d(seeds))
+    n = int(b) - int(a) + 1
+    out = np.empty((len(seeds), length), dtype=np.int64)
+    for i, s in enumerate(seeds):
+        words = int(length * 2 ** max(int(n - 1).bit_length(), 0) / n) + 64     # expected outputs, with room
+        while True:
+            v, _ = runiformint_from_raw(mt64_raw([s], words)[0], a, b)
+            if len(v) >= length:
+                out[i] = v[:length]
+                break
+            words = int(words * 1.2) + 64
+    return out
 
 
 # ---------------------------------------------------------------- rnormal() on mt64
@@ -465,9 +502,12 @@ def check_export(d: Path | None = None, search: int = 200_000) -> list[str]:
         out.append(f"runiform() if mod(id,3)==0: draws only for the kept rows on {packed} of {len(ks)} seeds, "
                    f"one draw for every row on {every} of {len(ks)}")
 
-    # 4. runiformint(a,b) against a + floor((b-a+1)*u), when it uses one uniform per draw
+    # 4. runiformint(a,b): mt64 against the reimplementation; both against a + floor((b-a+1)*u)
     for test in sorted({k[0] for k in groups if k[0].startswith("runiformint(")}):
         a, b = (int(x) for x in test[len("runiformint("):-1].split(";"))
+        ks = [k for k in groups if k[0] == test and k[1] == "mt64"]
+        n_ok = sum(np.array_equal(groups[k], mt64_runiformint([int(k[2])], a, b, len(groups[k]))[0]) for k in ks)
+        out.append(f"{test} mt64: equals the reimplementation (top bits, rejection) on {n_ok} of {len(ks)} seeds")
         for rng in ("mt64", "kiss32"):
             ks = [k for k in groups if k[0] == test and k[1] == rng]
             n_ok = sum(np.array_equal(groups[k], a + np.floor((b - a + 1) * native(rng, int(k[2]), len(groups[k])))) for k in ks)

@@ -97,6 +97,34 @@ def test_mt64_rnormal_words_used_and_moments():
         stata.rnormal_from_raw(raw[:, :1000], 20_000)
 
 
+# Stata/MP 19.0 export (checks.csv): set rng mt64, set seed s, gen x = runiformint(a, b)
+STATA19_RUNIFORMINT = {
+    (1, 6, 0): [2, 1, 5, 5, 1, 6, 4, 4, 6, 3, 3, 4, 6, 5, 3, 2],
+    (0, 99, 42): [96, 81, 96, 17, 12, 73, 47, 35, 49, 1, 67, 87, 81, 96, 57, 5],
+    (1, 1000000, 12345): [375002, 419895, 722871, 586926, 602356, 217780, 30056, 722390,
+                          492143, 217216, 4124, 13663, 440845, 646124, 938354, 430584],
+}
+
+
+@pytest.mark.parametrize("a,b,seed", list(STATA19_RUNIFORMINT))
+def test_mt64_runiformint_matches_stata19(a, b, seed):
+    assert stata.mt64_runiformint([seed], a, b, 16)[0].tolist() == STATA19_RUNIFORMINT[(a, b, seed)]
+
+
+def test_runiformint_rejection_and_power_of_two():
+    raw = stata.mt64_raw([7], 5000)[0]
+    u = stata.mt64_uniform([7], 5000)[0]
+    v, used = stata.runiformint_from_raw(raw, 65, 80)                    # 16 values: no rejection, = floor
+    assert len(v) == 5000 and np.array_equal(v, 65 + np.floor(16 * u).astype(int))
+    v, used = stata.runiformint_from_raw(raw, 38, 51)                    # 14 of 16 kept
+    assert 0.85 < len(v) / 5000 < 0.90 and v.min() == 38 and v.max() == 51
+    assert np.array_equal(v, 38 + (raw[used] >> np.uint64(60)).astype(int))
+    assert not np.array_equal(v[:200], 38 + np.floor(14 * u[:200]).astype(int))
+    assert np.all(stata.mt64_runiformint([3, 4], 5, 5, 10) == 5)          # a == b uses no bits
+    rows = stata.mt64_runiformint([7, 8], 38, 51, 300)
+    assert np.array_equal(rows[0], v[:300])
+
+
 def test_stata_column_found_with_replay(small_index_dir):
     ix = StreamIndex(small_index_dir)
     u = stata.mt64_uniform([42], 60)[0]

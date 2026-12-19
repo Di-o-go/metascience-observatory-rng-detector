@@ -40,6 +40,9 @@ Two results with the same MAJOR.MINOR differ because of the papers, not the dete
   column is also matched on its own at its own precision (`extra.block_precision` on the hit).
   Before, the column's finest cells set a tolerance no rounded block could meet.
 - The CPU correlation scan uses FFTs (about 2 s per coarse column on the shortlist, was about 9 s).
+- Stata mt64 `runiformint(a,b)` reimplemented (`stata.mt64_runiformint`, `runiformint_from_raw`): `a` plus the
+  top `ceil(log2(b-a+1))` bits of each 64-bit output, skipping outputs out of range. Equal to the Stata 19 export
+  on all 15 series; `rngdetect stata-check` now reports it. Not yet a screen family; kiss32 not done.
 - Stata mt64 `runiform()` corrected: Stata sets the lowest of the 53 bits (`((x >> 11) | 1) * 2^-53`), so
   half of our values were 2^-53 too low. Below every matching tolerance; indexes need no rebuild.
 - Stata mt64 `rnormal()` is generated natively (`stata.mt64_rnormal`, `rnormal_from_raw` for a draw that
