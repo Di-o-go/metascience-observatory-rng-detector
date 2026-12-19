@@ -15,7 +15,10 @@ import unicodedata
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import check_commit_emails  # noqa: E402
+import check_machine_names  # noqa: E402
 from rngdetect.report import recipe_check, triage_note  # noqa: E402
 from rngdetect.report.important import has_important, without_important  # noqa: E402
 from rngdetect.sources.jats_tables import fix_text  # noqa: E402
@@ -60,6 +63,13 @@ if triage.exists():
           "no 'Category:' or 'Artefact type:' line (the Verdict line replaced them)")
     if verdict and decision == "repo":
         check(triage_note.is_finding(verdict), "decision 'repo' goes with verdict finding or borderline")
+    vis_state, vis_errs = triage_note.visual_inspection_errors(F, t)
+    if vis_state == "ok":
+        check(True, "figure triage note records visual inspection of every rendered triage figure")
+    elif vis_state == "missing":
+        check(False, vis_errs[0], "warn")
+    elif vis_state == "invalid":
+        check(False, "; ".join(vis_errs), "BAD")
 
 repos = [g.parent for g in sorted(F.glob("*/.git"))]
 check(len(repos) <= 1, f"at most one repo ({len(repos)} found)")
@@ -73,6 +83,16 @@ elif decision and decision != "pending" and repos:
 
 xml = next(iter(sorted(glob.glob(str(F / "*.xml")))), None)
 article = norm(" ".join(ET.parse(xml).getroot().itertext())) if xml else ""
+
+if triage.exists() and verdict == "borderline":
+    from rngdetect.report import competing_hypotheses as _ch
+    alt_state, alt_errs = _ch.check_alternative_note(t, context_label="borderline triage note")
+    if alt_state == "ok":
+        check(True, "borderline triage note records a tested alternative explanation")
+    elif alt_state == "missing":
+        check(False, alt_errs[0], "warn")
+    elif alt_state == "invalid":
+        check(False, "; ".join(alt_errs), "BAD")
 
 for R in repos:
     print("repo:", R.name)
@@ -96,6 +116,10 @@ for R in repos:
     check("federal funder" not in readme.lower(), "no 'federal funder' wording")
     check("prepared with AI assistance (" in readme, "About text with the AI-assistance line")
     check(not re.search(r"\b(fabricat\w*|fraud\w*|fake\w*|misconduct)\b", readme, re.I), "no loaded words")
+    from rngdetect.report import stage_audit as _stage_audit
+    _cues = _stage_audit.find_process_cues(readme)
+    check(not _cues, "no revision/process-leakage cues in README"
+          + (": " + ", ".join(f"L{ln} '{m}'" for ln, m in _cues[:4]) if _cues else ""), "warn")
     check("<!-- rngdetect-kit:start -->" in readme and (R / "rngdetect_replay_kit").is_dir(),
           "replay kit backfilled (scripts/backfill_repo_kits.py --paper)")
     # "How to reproduce" (Dan, 2026-12-12): numbered steps from finding the published cells to a
@@ -152,6 +176,18 @@ for R in repos:
             groups = sum(1 for g in scored["groups"] if g["tier"] in ("detector", "extension"))
             check(seeds <= max(groups, 1), f"replay.py seeds a generator {seeds} times for {groups} counted groups "
                   "(seed once and draw in order where the stream allows)", "warn")
+        from rngdetect.report import competing_hypotheses as _ch
+        if _ch.has_not_counted_rows(R / "claims.csv") and (R / "recipe.md").exists():
+            rec_state, rec_errs = _ch.check_alternative_note(
+                (R / "recipe.md").read_text(encoding="utf-8", errors="replace"),
+                context_label="recipe.md (with not_counted rows in claims.csv)",
+            )
+            if rec_state == "ok":
+                check(True, "recipe.md records a tested alternative explanation for not_counted rows")
+            elif rec_state == "missing":
+                check(False, rec_errs[0], "warn")
+            elif rec_state == "invalid":
+                check(False, "; ".join(rec_errs), "BAD")
     widest = max([l.count("|") - 1 for l in lines if l.startswith("|") and "rngdetect-kit" not in l] + [0])
     check(widest <= 12, f"widest markdown table {widest} columns (target about 10)", "warn")
     check(not (R / ".github").exists(), "no .github/")
@@ -174,6 +210,9 @@ for R in repos:
                                                           r"@example\.(com|invalid)$|@localhost$", e))
     check(not personal, "commits use the GitHub username address only (no personal email)"
           + (f": {len(personal)} other address(es) in the history" if personal else ""))
+    msg_emails = check_commit_emails.message_hits(log)
+    check(not msg_emails, "no consumer-domain or hostname-derived emails in commit messages or trailers"
+          + (f": {len(msg_emails)} address(es) found" if msg_emails else ""))
     # Run logs and local paths: not needed to reproduce anything, and they show this machine's
     # folders. The same rules as scripts/fix_repo_identity.py, which removes them from a history.
     logs = re.compile(r"(^|/)(run_meta[^/]*\.json|[^/]*run_meta\.json|[^/]*screen[^/]*log[^/]*|[^/]*stdout[^/]*\.txt|[^/]*\.log)$", re.I)
@@ -187,6 +226,10 @@ for R in repos:
     local = sorted(set(local) - set(logged))
     check(not local, "no absolute local paths in committed files, now or earlier (write <repo>/... instead)"
           + (f": {', '.join(local[:4])}" if local else ""))
+    host_files = [t for t in tracked if not t.startswith("sources/") and (R / t).is_file()
+                  and check_machine_names.scan_machine_hostnames(t, (R / t).read_bytes())]
+    check(not host_files, "no machine hostnames in tracked files"
+          + (f": {', '.join(host_files[:4])}" if host_files else ""))
     remote = subprocess.run(["git", "-C", str(R), "remote", "-v"], capture_output=True, text=True).stdout
     check(not remote.strip() or "Metascience-Observatory-Reproductions" in remote, "remote, if any, is the reproductions org")
     if (R / "compare.csv").exists():
